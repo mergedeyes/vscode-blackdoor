@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.1.0
 
 ### Added
 - A language server, `blackdoor-lsp` (Rust), bundled for Windows, macOS and Linux

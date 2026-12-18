@@ -2,7 +2,7 @@
   "name": "blackdoor",
   "displayName": "Blackdoor (.bd)",
   "description": "Blackdoor .bd scripts (language & API v2): diagnostics, type-aware completion, hover docs, go to definition, tick costs, formatting and highlighting",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "publisher": "mergedeyes",
   "license": "GPL-3.0-only",
   "icon": "images/icon.png",
