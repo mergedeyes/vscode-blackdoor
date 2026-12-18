@@ -1,0 +1,37 @@
+# Publish the extension to the VS Code Marketplace with Trusted Publishing (OIDC).
+# No secrets or Azure needed: the Marketplace trusts this workflow through a policy
+# on the "mergedeyes" publisher (repository mergedeyes/vscode-blackdoor, workflow
+# publish.yml, no environment). Renaming this file breaks that policy.
+#
+# Release: bump "version" in package.json, add a CHANGELOG entry, push to main,
+# then GitHub -> Actions -> Publish -> Run workflow.
+#
+# Fails loudly if the version already exists (no --skip-duplicate), so a forgotten
+# version bump can't produce a green run that published nothing.
+
+name: Publish
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # lets the job request the OIDC token the Marketplace exchanges
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22 # vsce 4 needs Node.js 22+
+
+      - run: npm ci
+
+      # vsce runs "vscode:prepublish" (npm run check: compile, grammar sync, tests)
+      # before uploading, so a broken build never reaches the Marketplace.
+      - run: npx --yes @vscode/vsce@4.1.1 publish --oidc
