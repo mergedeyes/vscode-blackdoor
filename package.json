@@ -35,7 +35,7 @@
     "server": "cargo build --release --manifest-path server/Cargo.toml && node scripts/stage-server.mjs",
     "test:grammar": "vscode-tmgrammar-test \"test/grammar/**/*.test.bd\"",
     "check": "npm run compile && node scripts/gen-grammar.mjs --check && node scripts/gen-catalog.mjs --check && node scripts/test-lexical.mjs && npm run test:grammar",
-    "vscode:prepublish": "npm run check && npm run bundle -- --minify"
+    "vscode:prepublish": "npm run check && npm run bundle -- --minify && node scripts/marketplace-readme.mjs"
   },
   "dependencies": {
     "vscode-languageclient": "^12.0.0"

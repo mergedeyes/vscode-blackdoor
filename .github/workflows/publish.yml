@@ -95,7 +95,7 @@ jobs:
           mkdir -p vsix
           pack() { # <vscode target> <rust target> <binary name>
             node scripts/stage-server.mjs "binaries/$2/$3"
-            npx --yes @vscode/vsce@4.1.1 package --no-dependencies --target "$1" --out "vsix/blackdoor-$1.vsix"
+            npx --yes @vscode/vsce@4.1.1 package --no-dependencies --readme-path out/README.marketplace.md --target "$1" --out "vsix/blackdoor-$1.vsix"
           }
           pack linux-x64    x86_64-unknown-linux-musl  blackdoor-lsp
           pack alpine-x64   x86_64-unknown-linux-musl  blackdoor-lsp
@@ -106,7 +106,7 @@ jobs:
           pack darwin-x64   x86_64-apple-darwin        blackdoor-lsp
           pack darwin-arm64 aarch64-apple-darwin       blackdoor-lsp
           rm -rf server/bin
-          npx --yes @vscode/vsce@4.1.1 package --no-dependencies --out blackdoor-universal.vsix
+          npx --yes @vscode/vsce@4.1.1 package --no-dependencies --readme-path out/README.marketplace.md --out blackdoor-universal.vsix
           ls -l vsix *.vsix
       - uses: actions/upload-artifact@v7
         with:

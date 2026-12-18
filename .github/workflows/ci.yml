@@ -34,4 +34,4 @@ jobs:
           node-version: 22
       - run: npm ci
       # Packaging runs "vscode:prepublish": npm run check, then the bundle.
-      - run: npx --yes @vscode/vsce@4.1.1 package --no-dependencies
+      - run: npx --yes @vscode/vsce@4.1.1 package --no-dependencies --readme-path out/README.marketplace.md

@@ -1,5 +1,9 @@
 # Blackdoor (.bd) for VS Code
 
+<!-- github-only: left out of the Marketplace page, which refuses SVGs from other hosts -->
+[![vscode-blackdoor](https://readme.cards/c/Ih_0oFx46LkR.svg)](https://readme.cards)
+<!-- /github-only -->
+
 Language support for `.bd` scripts (BDScript) from the game [Blackdoor](https://store.steampowered.com/app/4562430/Blackdoor/), following the **v2** [language](https://blackdoor.tools/docs/2/language/) and [API](https://blackdoor.tools/docs/2/api/) docs.
 
 Install it from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=mergedeyes.blackdoor) or, for VSCodium and other forks, from [Open VSX](https://open-vsx.org/extension/mergedeyes/blackdoor).

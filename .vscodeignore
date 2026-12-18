@@ -10,6 +10,8 @@ examples/**
 test/**
 ROADMAP.md
 CHANGELOG.md
+# packaged from out/README.marketplace.md instead (vsce --readme-path)
+README.md
 **/*.map
 *.vsix
 docs-cache/**
