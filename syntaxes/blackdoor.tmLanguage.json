@@ -3,19 +3,51 @@
   "name": "Blackdoor",
   "scopeName": "source.blackdoor",
   "patterns": [
-    { "include": "#comments" },
-    { "include": "#strings" },
-    { "include": "#keywords" },
-    { "include": "#constants" },
-    { "include": "#numbers" },
-    { "include": "#builtins" },
-    { "include": "#api" },
-    { "include": "#methods" },
-    { "include": "#calls" },
-    { "include": "#properties" },
-    { "include": "#variables" },
-    { "include": "#operators" },
-    { "include": "#punctuation" }
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#render"
+    },
+    {
+      "include": "#keywords"
+    },
+    {
+      "include": "#constants"
+    },
+    {
+      "include": "#colors"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#builtins"
+    },
+    {
+      "include": "#api"
+    },
+    {
+      "include": "#methods"
+    },
+    {
+      "include": "#calls"
+    },
+    {
+      "include": "#properties"
+    },
+    {
+      "include": "#variables"
+    },
+    {
+      "include": "#operators"
+    },
+    {
+      "include": "#punctuation"
+    }
   ],
   "repository": {
     "comments": {
@@ -27,19 +59,53 @@
       "begin": "([\"'])",
       "end": "\\1|$",
       "patterns": [
-        { "name": "constant.character.escape.blackdoor", "match": "\\\\." }
+        {
+          "name": "constant.character.escape.blackdoor",
+          "match": "\\\\."
+        }
       ]
+    },
+    "render": {
+      "match": "^\\s*(render)\\s*(?=:)",
+      "captures": {
+        "1": {
+          "name": "keyword.control.render.blackdoor"
+        }
+      }
     },
     "keywords": {
       "patterns": [
-        { "name": "keyword.control.blackdoor", "match": "\\b(if|elif|else|while|for|return|break|continue|import|as)\\b" },
-        { "name": "keyword.operator.word.blackdoor", "match": "\\b(and|or|not|in)\\b" },
-        { "name": "storage.type.blackdoor", "match": "\\b(var|func)\\b" }
+        {
+          "name": "keyword.control.blackdoor",
+          "match": "\\b(if|elif|else|while|for|return|break|continue|pass|try|catch|import|as)\\b"
+        },
+        {
+          "name": "keyword.operator.word.blackdoor",
+          "match": "\\b(and|or|not|in)\\b"
+        },
+        {
+          "name": "storage.type.blackdoor",
+          "match": "\\b(var|func)\\b"
+        }
       ]
     },
     "constants": {
       "name": "constant.language.blackdoor",
-      "match": "\\b(true|false|null)\\b"
+      "match": "\\b(true|false|none)\\b"
+    },
+    "colors": {
+      "match": "\\b(Color)\\s*(\\.)\\s*(red|green|amber|cyan|purple|white|muted)\\b",
+      "captures": {
+        "1": {
+          "name": "support.class.color.blackdoor"
+        },
+        "2": {
+          "name": "punctuation.accessor.blackdoor"
+        },
+        "3": {
+          "name": "support.constant.color.blackdoor"
+        }
+      }
     },
     "numbers": {
       "name": "constant.numeric.blackdoor",
@@ -47,17 +113,21 @@
     },
     "builtins": {
       "name": "support.function.builtin.blackdoor",
-      "match": "(?<!\\.)\\b(log|range|len|str|int|type|get_param|parse_target|exit)\\b(?=\\s*\\()"
+      "match": "(?<!\\.)\\b(ceil|exit|floor|get_args|get_param|int|len|log|parse_target|prompt|raise|range|round|str|type)\\b(?=\\s*\\()"
     },
     "api": {
       "name": "support.function.api.blackdoor",
-      "match": "(?<!\\.)\\b(scan|connect|disconnect|get_target|resolve_hostname|traces|get_security|probe_vuln|exploit_vuln|probe_firewall|bypass_firewall|crack|brute_web|local_crack|su|get_users|list_files|read_file|write_file|download|delete_file|file_size|upload|wget|get_trace_time|get_noise|get_cpu|get_my_ip|whoami|get_hostname|sleep|get_time|get_detection|my_files|read_local|save|write_local|local_mkdir|local_cp|local_mv|local_rm|file_type|pivot|pivot_clear|scrub_log|decrypt|detect_encryption|is_honeypot|extract_ips|extract_emails|extract_urls|extract_credentials|fast_bypass|grab_hash|hash_distance|hash_string|random_char|to_char|set_char|probe_layer|chip_layer|sqli|cmd_inject|browse|click|fill_form|submit_form|find_links|find_forms|smtp_connect|smtp_login|smtp_read|smtp_send)\\b(?=\\s*\\()"
+      "match": "(?<!\\.)\\b(browse|brute_web|bypass_firewall|cd|chip_layer|chmod|chown|clear|click|cmd_inject|compare|connect|crack|daemon_listen|daemon_output|daemon_stop|daemons|db_connect|db_query|db_tables|decode|decrypt|delete_file|deposit|detect|detect_encryption|disconnect|download|emit_event|encode|exploit_vuln|extract_credentials|extract_emails|extract_ips|extract_urls|fast_bypass|file_size|file_type|fill_form|find_forms|find_links|ftp_anon|ftp_connect|ftp_get|ftp_list|ftp_put|get_click|get_cpu|get_cwd|get_detection|get_event|get_event_payload|get_hostname|get_key|get_my_ip|get_noise|get_security|get_target|get_time|get_trace_time|get_unix_time|get_users|grab_hash|hash|hash_distance|hash_string|ids_status|is_honeypot|list_daemons|list_files|list_jobs|local_cp|local_crack|local_decrypt|local_mkdir|local_mv|local_rm|mine|my_files|netcat|netcat_send|open_panel|pair_recv|pair_send|pivot|pivot_clear|probe_firewall|probe_layer|probe_vuln|pvp_alarm|rand_int|random_char|read_file|read_local|remote_run|remote_running|reset_crack|resolve_hostname|rm_dir|save|scan|scan_local|scan_network|scrub_log|server_specs|set_char|sleep|smtp_connect|smtp_login|smtp_read|smtp_send|sqli|stat|store|stored|su|submit_form|term_bg|term_box|term_clear|term_clear_rect|term_click_zone|term_color|term_cursor|term_fill|term_hline|term_move|term_scale|term_size|term_vline|term_write|to_char|to_code|touch|touch_local|traces|ui_form|ui_list|ui_progress|unstore|upload|wget|whoami|whois|write_file|write_local)\\b(?=\\s*\\()"
     },
     "methods": {
       "match": "(\\.)\\s*([A-Za-z_]\\w*)(?=\\s*\\()",
       "captures": {
-        "1": { "name": "punctuation.accessor.blackdoor" },
-        "2": { "name": "support.function.method.blackdoor" }
+        "1": {
+          "name": "punctuation.accessor.blackdoor"
+        },
+        "2": {
+          "name": "support.function.method.blackdoor"
+        }
       }
     },
     "calls": {
@@ -65,8 +135,15 @@
       "match": "\\b[A-Za-z_]\\w*(?=\\s*\\()"
     },
     "properties": {
-      "name": "variable.other.property.blackdoor",
-      "match": "(?<=\\.)[A-Za-z_]\\w*\\b"
+      "match": "(\\.)\\s*([A-Za-z_]\\w*)\\b",
+      "captures": {
+        "1": {
+          "name": "punctuation.accessor.blackdoor"
+        },
+        "2": {
+          "name": "variable.other.property.blackdoor"
+        }
+      }
     },
     "variables": {
       "name": "variable.other.blackdoor",
@@ -74,7 +151,7 @@
     },
     "operators": {
       "name": "keyword.operator.blackdoor",
-      "match": "<<|>>|[-+*/%<>!=]=?|[?^~&|]"
+      "match": "<<|>>|[-+*/%<>!=]=?|[\\^~&|]"
     },
     "punctuation": {
       "name": "punctuation.blackdoor",

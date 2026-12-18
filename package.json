@@ -1,13 +1,13 @@
 {
   "name": "blackdoor",
   "displayName": "Blackdoor (.bd)",
-  "description": "Syntax highlighting and hover docs for Blackdoor .bd scripts",
-  "version": "1.2.0",
+  "description": "Blackdoor .bd scripts (language & API v2): syntax highlighting, hover docs, completions, signature help and outline",
+  "version": "2.0.0",
   "publisher": "mergedeyes",
   "license": "GPL-3.0-only",
   "engines": { "vscode": "^1.75.0" },
   "categories": ["Programming Languages"],
-  "keywords": ["blackdoor", "bd", "bdscript", "syntax", "game"],
+  "keywords": ["blackdoor", "bd", "bdscript", "syntax", "game", "hover", "completion"],
   "repository": {
     "type": "git",
     "url": "https://github.com/mergedeyes/vscode-blackdoor"
@@ -18,7 +18,11 @@
   "scripts": {
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
-    "vscode:prepublish": "npm run compile"
+    "docs:fetch": "node scripts/fetch-docs.mjs",
+    "docs:gen": "node scripts/gen-api.mjs",
+    "grammar": "npm run compile && node scripts/gen-grammar.mjs",
+    "check": "npm run compile && node scripts/gen-grammar.mjs --check && node scripts/test-lexical.mjs",
+    "vscode:prepublish": "npm run check"
   },
   "devDependencies": {
     "@types/node": "^20",
@@ -41,7 +45,7 @@
       "editor.tokenColorCustomizations": {
         "textMateRules": [
           {
-            "scope": ["keyword.control.blackdoor", "keyword.operator.word.blackdoor", "storage.type.blackdoor"],
+            "scope": ["keyword.control.blackdoor", "keyword.control.render.blackdoor", "keyword.operator.word.blackdoor", "storage.type.blackdoor"],
             "settings": { "foreground": "#DB9E45" }
           },
           {
@@ -53,7 +57,7 @@
             "settings": { "foreground": "#9A88DD" }
           },
           {
-            "scope": ["constant.numeric.blackdoor", "constant.language.blackdoor", "string.quoted.blackdoor"],
+            "scope": ["constant.numeric.blackdoor", "constant.language.blackdoor", "string.quoted.blackdoor", "support.class.color.blackdoor", "support.constant.color.blackdoor"],
             "settings": { "foreground": "#49B3E3" }
           },
           {

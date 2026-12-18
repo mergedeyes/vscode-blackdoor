@@ -1,29 +1,59 @@
-# Grammar smoke test. Open in VS Code and check the colors,
+# @param target "Server to connect to" default="10.0.0.5"
+# @param verbose "Show extra output" optional
+#
+# Grammar smoke test for BDScript v2. Open in VS Code and check the colors,
 # or run "Developer: Inspect Editor Tokens and Scopes" on a token.
-import utils as u
-var target = get_param("target", "10.0.0.5")
+import "utils" as u
+
+var target = get_param("target")
 var info = parse_target(target)
 
-func try_login(conn, user):
+func try_login(conn, user="root"):
     var res = crack(conn, user)
-    while not res.success and res.progress < 100:
+    while not res.success and res.progress < 1:
         res = crack(conn, user)
     return res
 
 var conn = connect(info.host, 22)
-if conn.success == true:
+if conn.user != "":
     for f in list_files(conn, "/home"):
         log("file: " + f.name + " # not a comment")
-        # property named like a builtin must stay a variable
+        # property named like a builtin must stay a property
         if f.type != "dir" and f.name.ends_with('.log'):
             scrub_log(conn, f.path, get_my_ip())
-    var save = {"a": 1.5, 'b': [1, 2, null]}
+    var save = {"a": 1.5, 'b': [1, 2, none], name: "bare key"}
     u.helper(save)
     count += 1
-    x = 1 << 2 ^ ~flags & mask | bits
-elif conn.ssh_denied:
-    log("denied\n")
+    x = 1 << 2 ^ ~flags & mask | bits % 3
+elif conn.success:
+    log("reached, but login failed\n")
 else:
     exit()
+
+try:
+    var r = decrypt(conn, "/etc/secret.enc")
+catch e:
+    log("failed: " + e.message + " (line " + str(e.line) + ")")
+    raise("giving up")
+
+func on_tick(_event):
+    pass
+
+daemon_listen("interval", on_tick)
+
+var panel = open_panel()
+if not panel.success:
+    return
+term_color(Color.amber, "#101010")
+term_click_zone(2, 4, 14, 3, "scan_button")
+var render_count = 0
+while true:
+    var ev = get_event()
+    render:
+        if ev != none and ev.type == "click" and ev.zone_id == "scan_button":
+            term_move(3, 6)
+            term_write("SCANNING")
+    sleep(0.05)
+
 var broken = "unterminated string must not leak
 var after = 1

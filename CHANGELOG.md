@@ -1,5 +1,40 @@
 # Changelog
 
+## 2.0.0
+
+Reworked for the Blackdoor v2 [language](https://blackdoor.tools/docs/2/language/)
+and [API](https://blackdoor.tools/docs/2/api/) docs.
+
+### Added
+- v2 language: `try`/`catch`, `pass`, `render:` blocks, `none`, `Color.*` constants
+- v2 builtins: `round`, `floor`, `ceil`, `raise`, `prompt`, `get_args`; `size()` on strings and lists
+- The full v2 API (154 functions, up from ~80): script panels (`term_*`, `get_event`,
+  `open_panel`), script windows (`ui_form`, `ui_list`, `ui_progress`), daemons, events,
+  FTP, databases, encoding, filesystem permissions (`chmod`, `chown`, `stat`), challenge
+  ports, pair play and more
+- Hover shows every call shape, the tick cost (or "free, usable in `render:`"), the shop
+  tool a function requires and a link to its docs page
+- Completions: API functions, builtins, keywords, `Color.*`, methods and result fields
+  after `.`, and the file's own functions and variables
+- Signature help with every overload
+- Outline / breadcrumbs / Go to Symbol for `func` and top-level `var`
+- Hover for `catch e:` error fields (`e.message`, `e.line`), and for the file's own
+  functions, including a note when one shadows an API function
+- Indentation for `try`/`catch`/`render:`; dedent after `return`/`break`/`continue`/`pass`
+- `npm run docs:fetch` / `docs:gen` generate the API catalog from the official docs;
+  `npm run grammar` generates the grammar's function lists from the catalog, and
+  `npm run check` (run on publish) fails if they drift
+
+### Changed
+- API signatures follow v2, e.g. `connect(target, port)` (optional credential),
+  `crack(conn)` / `crack(conn, username)`, `sqli(url)`, `cmd_inject(url)`,
+  `pivot_clear()`, `whoami()` / `whoami(conn)`, `my_files()` / `my_files(path)`
+- Types are written the v2 way (`number`, `string`, `bool`, `list`, `object`, `none`)
+- Descriptions are rewritten; v1 return-field lists are kept only where v2 is silent
+
+### Removed
+- `null` (v2 uses `none`) and the `?` operator, which v2 does not have
+
 ## 1.2.0
 
 ### Added

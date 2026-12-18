@@ -9,8 +9,15 @@
     { "open": "'", "close": "'", "notIn": ["string", "comment"] }
   ],
   "surroundingPairs": [["(", ")"], ["[", "]"], ["{", "}"], ["\"", "\""], ["'", "'"]],
+  "wordPattern": "[A-Za-z_][A-Za-z0-9_]*|\\d+(?:\\.\\d+)?",
   "indentationRules": {
-    "increaseIndentPattern": "^\\s*(func|if|elif|else|while|for)\\b.*:\\s*(#.*)?$",
-    "decreaseIndentPattern": "^\\s*(elif|else)\\b"
-  }
+    "increaseIndentPattern": "^\\s*(func|if|elif|else|while|for|try|catch|render)\\b.*:\\s*(#.*)?$",
+    "decreaseIndentPattern": "^\\s*(elif|else|catch)\\b"
+  },
+  "onEnterRules": [
+    {
+      "beforeText": "^\\s*((return|break|continue|pass)\\b.*|exit\\(\\)\\s*(#.*)?)$",
+      "action": { "indent": "outdent" }
+    }
+  ]
 }

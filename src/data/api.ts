@@ -1,323 +1,507 @@
-// Documentation catalog for Blackdoor's built-in and API functions.
+// Documentation catalog for BDScript (Blackdoor language & API, docs v2).
 //
-// This is the single source of truth for hover docs. The grammar's word lists
-// in syntaxes/blackdoor.tmLanguage.json should stay in sync with the names here
-// (see ROADMAP.md, phase 3: generate one from the other).
+// Two layers:
+//  - api.generated.ts: facts scraped from https://blackdoor.tools/docs/2/api/
+//    (call shapes, parameter types, tick cost, required tool, category, URL).
+//    Regenerate with `npm run docs:fetch && npm run docs:gen`.
+//  - this file: hand-written one-line summaries, return shapes, the language
+//    builtins that are not in the API registry, methods, keywords, colors.
 //
-// The data is adapted from BD-Extension's src/builtins.ts (MIT, Andrew / pb_ozai).
-// We keep only what a hover needs: a signature, a description and per-argument
-// notes. We deliberately do not port the type-inference engine; see hover.ts.
+// SUMMARIES is a Record<ApiName, string>, so after regenerating, the compiler
+// lists every new function that still needs a summary and every one that was
+// removed. The grammar's function lists are generated from this catalog too
+// (`npm run grammar`).
+//
+// Return shapes are mostly undocumented in v2. Where the v2 docs name fields
+// they are used; otherwise the field lists are carried over from v1 (adapted
+// from BD-Extension's builtins.ts, MIT, Andrew / pb_ozai) and may be stale.
 
-export type BDCategory =
-  | "builtin"
-  | "network"
-  | "security"
-  | "auth"
-  | "files"
-  | "system"
-  | "local"
-  | "shop"
-  | "web"
-  | "mail";
+import { API_FACTS, ApiCost, ApiName } from "./api.generated";
 
-export interface ArgDoc {
+export type { ApiCost, ApiName };
+
+export interface ParamDoc {
   name: string;
-  /** Display type, e.g. "String", "Number", "Object", "String/Number". */
+  /** Type as the docs write it: string, number, bool, list, object, connection, ... */
   type?: string;
-  /** Optional one-line note shown under the signature. */
-  description?: string;
   optional?: boolean;
+  /** Default value, as written in source, when documented. */
+  default?: string;
+}
+
+export interface PropDoc {
+  name: string;
+  type: string;
 }
 
 export interface FuncDoc {
   name: string;
-  category: BDCategory;
-  /** Whether this is a global function (`f(...)`) or a method (`x.f(...)`). */
   kind: "function" | "method";
-  args: ArgDoc[];
-  /** Display type of the return value, e.g. "Object", "Boolean", "Null". */
-  returns: string;
-  description: string;
-  /** For functions returning an object: the fields on that object. */
-  returnProps?: { name: string; type: string }[];
-  /** Names this entry is also registered under (e.g. get_time -> get_trace_time). */
+  /** API category ("Auth", "Script Panels", ...), or the receiver type for methods. */
+  category: string;
+  /** Every documented call shape, as parameter names (or literals like "user@host"). */
+  overloads: string[][];
+  params: ParamDoc[];
+  summary: string;
+  returns?: string;
+  returnProps?: PropDoc[];
+  cost?: ApiCost;
+  requires?: { item: string; price: number };
   aliasOf?: string;
+  docs?: string;
 }
 
-// Shared arg definitions, mirroring the *_arg constants in builtins.ts.
-const A = {
-  target: { name: "target", type: "String", description: "[user@]host" },
-  port: { name: "port", type: "Number", description: "you probably want 22" },
-  conn: { name: "conn", type: "Object", description: "created by connect" },
-  user: { name: "user", type: "String" },
-  password: { name: "password", type: "String" },
-  path: { name: "path", type: "String", description: "A filepath" },
-  content: { name: "content", type: "String" },
-  val: { name: "val", type: "Unknown" },
-  url: { name: "url", type: "String" },
-} satisfies Record<string, ArgDoc>;
+const DOCS = "https://blackdoor.tools/docs/2";
 
-// Return-object field lists, mirroring the RET_* constants in builtins.ts.
-const RET = {
-  connect: [
-    ["id", "Number"], ["success", "Boolean"], ["banner", "String"],
-    ["hostname", "String"], ["os", "String"], ["port", "Number"],
-    ["target", "String"], ["trace_time", "Number"], ["user", "String"],
-    ["ssh_denied", "Boolean"],
+// ---- API summaries (hand-written, one line each) -----------------------------
+
+const SUMMARIES: Record<ApiName, string> = {
+  browse: "Load a URL in the browser pane. Pass `visible` = false to load it without showing the pane; `click()`, `fill_form()` and `submit_form()` work either way.",
+  brute_web: "Crack a web login progressively, like `crack()`: call until `success` is true.",
+  bypass_firewall: "Work through the target's firewall one step per call. Repeat until `firewall_down` is true.",
+  cd: "Change directory. `cd(path)` sets the local working directory, `cd(conn, path)` the remote one.",
+  ceil: "Round a number up.",
+  chip_layer: "One step of firewall bypass that writes nothing to the log.",
+  chmod: "Change a remote file's mode, as octal digits (`640`) or a symbolic string (`\"u+x,g-w\"`). Owner or root only.",
+  chown: "Change a remote file's owner (root only) and group. Pass `\"\"` to keep either.",
+  clear: "Clear the terminal screen.",
+  click: "Click a link on the current browser page by its visible text.",
+  cmd_inject: "Test a web form for command injection.",
+  compare: "Compare two texts, line lists or `db_query()` rows line by line, like the Compare app.",
+  connect: "Open an SSH connection and start the trace timer. The port must run ssh. Pass `\"user@host\"` and a password or id_rsa path to log in directly. Check `user`, not just `success`, to know the login worked.",
+  crack: "Crack a user's password progressively (root unless `username` is given). Call until `success` is true.",
+  daemon_listen: "Register this script as a persistent daemon. `callback` (a one-parameter function in this script) runs each time `event` fires.",
+  daemon_output: "Recent output lines from your daemon's latest run on the server at `ip`.",
+  daemon_stop: "Remove this script's daemon registration from the connected server.",
+  daemons: "Every daemon you have planted, across all servers this session.",
+  db_connect: "Connect to a database server. `success` only means the port answered; check `user` to see whether the login worked.",
+  db_query: "Run a simple SELECT or UPDATE against a table.",
+  db_tables: "List the tables the connected database user can read.",
+  decode: "Decode base64, hex, rot13 or url text. Encoded parts inside a longer text are decoded in place.",
+  decrypt: "Decrypt a remote file progressively. `method` overrides the detected encryption.",
+  delete_file: "Delete a remote file (not a directory: use `rm_dir()`). Deleting logs is noisier.",
+  deposit: "Cash in what `mine()` has earned on the current server and clear its ledger.",
+  detect: "Guess what kind of text this is: `\"base64\"`, `\"hex\"`, `\"url\"`, `\"md5\"`, `\"sha1\"`, `\"sha256\"`, or none.",
+  detect_encryption: "Check whether a remote file is encrypted, and how (`\"xor\"`, `\"aes\"`, `\"base64\"`, ...).",
+  disconnect: "Close a connection.",
+  download: "Download a remote file to ~/downloads/.",
+  emit_event: "Fire a named event on the connected server now. Jobs and daemons listening for it react as if it fired on its own.",
+  encode: "Encode text as base64, hex, rot13 or url.",
+  exit: "Stop the script cleanly, from any nesting depth.",
+  exploit_vuln: "Work on the current vulnerability; usually takes several calls. `exploited` is true on the call that finishes it.",
+  extract_credentials: "Pull password, key and token patterns out of a text.",
+  extract_emails: "Pull every email address out of a text.",
+  extract_ips: "Pull every IPv4 address out of a text.",
+  extract_urls: "Pull every http/https URL out of a text.",
+  fast_bypass: "Firewall bypass with more progress per call than `bypass_firewall()`.",
+  file_size: "Size of a remote file in bytes.",
+  file_type: "Extension/type of a remote file (`\"db\"`, `\"csv\"`, `\"enc\"`, ...), to decide what is worth downloading.",
+  fill_form: "Fill a form field on the current browser page.",
+  find_forms: "Parse the forms out of an HTML string.",
+  find_links: "Parse the links out of an HTML string.",
+  floor: "Round a number down.",
+  ftp_anon: "Check whether a server allows anonymous FTP. No connection needed.",
+  ftp_connect: "Open an FTP session. Logs in anonymously when the server allows it; otherwise pass `\"user@host\"` and a password, or crack the user first.",
+  ftp_get: "Download a file over FTP.",
+  ftp_list: "List a directory over FTP.",
+  ftp_put: "Upload a local file to the FTP server.",
+  get_args: "Every argument the script was called with, as a list, including ones without a `# @param`.",
+  get_click: "The oldest unread click on the script panel, or none. Keys queued ahead of it stay queued.",
+  get_cpu: "Combined CPU load of your running processes (0-100).",
+  get_cwd: "Directory set by `cd()`: the local one, or the remote one with `conn`.",
+  get_detection: "Current detection (noise) level (0-100).",
+  get_event: "The oldest unread input event on the script panel, click or key, or none. Poll once per loop.",
+  get_event_payload: "In a daemon's dispatched run, the payload of the event that triggered it; `{}` otherwise.",
+  get_hostname: "Hostname of the connected server, or `\"\"` when not connected.",
+  get_key: "The oldest unread key press on the script panel (it needs focus), or none. Clicks queued ahead of it stay queued.",
+  get_my_ip: "Your current exit IP, which changes as you pivot through proxies.",
+  get_noise: "Current detection (noise) level (0-100).",
+  get_param: "Read a script parameter declared with `# @param`. The fallback only applies when no `@param` line exists for that name.",
+  get_security: "Security level of the connected server (0.0-1.0).",
+  get_target: "The current mission target.",
+  get_time: "Seconds left before the trace completes.",
+  get_trace_time: "Seconds left before the trace completes.",
+  get_unix_time: "Real wall-clock time in seconds since the Unix epoch (unrelated to trace time).",
+  get_users: "List the user names on the connected server.",
+  grab_hash: "Get a user's salted password hash.",
+  hash: "md5, sha1 or sha256 of a text, as lowercase hex.",
+  hash_distance: "How different two hashes are; 0 means identical.",
+  hash_string: "Hash a string with a salt at a given security (0-1, default 0). Returns hex.",
+  ids_status: "IDS watch level on the connection: `\"quiet\"`, `\"flagged\"` or `\"active\"`. Scrubbing logs or disconnecting stops it climbing.",
+  is_honeypot: "Check whether a server is a honeypot. Not always right.",
+  list_daemons: "Every daemon on the connected server, yours or not.",
+  list_files: "List a remote directory.",
+  list_jobs: "List the background jobs on the connected server.",
+  local_cp: "Copy a local file.",
+  local_crack: "Crack a user from inside the connected server. Quieter than `crack()`.",
+  local_decrypt: "Decrypt a file already in ~/downloads. No connection, no noise.",
+  local_mkdir: "Create a local directory.",
+  local_mv: "Move or rename a local file.",
+  local_rm: "Delete a local file.",
+  mine: "Mine on the current server, from a Passive Income Daemon's callback. `completed` is true on the call that finishes a chunk.",
+  my_files: "List local files and folders at `path` (default /home), one level deep.",
+  netcat: "Connect to a challenge port. Returns a task to solve within a time window.",
+  netcat_send: "Answer the challenge from `netcat()`. One try; a right answer opens the server's filtered ports.",
+  open_panel: "Claim a script panel and move this script to the background. `mode` is `\"grid\"` (default, the `term_*` API) or `\"log\"`.",
+  pair_recv: "The oldest unread line or file from your partner on a two-player job, or none.",
+  pair_send: "Send a line to your partner on a two-player job. Returns false on failure.",
+  parse_target: "Split a target string such as `\"user@host\"` into its parts.",
+  pivot: "Route your next connections through the connected server. Do it before connecting to the trace target; it disconnects you.",
+  pivot_clear: "Clear the whole proxy chain.",
+  probe_firewall: "Check a target's firewall.",
+  probe_layer: "Low-level firewall probe that also reports progress on the current layer.",
+  probe_vuln: "Look at the next vulnerability without exploiting it. Probing first speeds up `exploit_vuln()`.",
+  pvp_alarm: "In a daemon on your own PvP box: raise the alarm on whoever set it off. Returns false elsewhere.",
+  raise: "Stop with an error that `try`/`catch` can catch.",
+  rand_int: "Random whole number between `min` and `max`, inclusive.",
+  random_char: "Replace the character at `pos` with a random printable ASCII character.",
+  read_file: "Read a remote file. Encrypted content comes back as `\"[ENCRYPTED DATA]\"`.",
+  read_local: "Read a local file.",
+  remote_run: "Run an uploaded .bd script as a background process on the server. Returns false if it cannot start.",
+  remote_running: "Whether a script started with `remote_run()` is still running.",
+  reset_crack: "Testing helper: forget that a user was cracked. Leaves ~/.ssh/credentials alone.",
+  resolve_hostname: "Resolve a hostname through /etc/hosts, or none.",
+  rm_dir: "Delete a remote directory and everything in it.",
+  round: "Round to the nearest whole number (halves away from zero), or keep `places` decimals: `round(10 / 3, 2)` is 3.33.",
+  save: "Save data to a local file.",
+  scan: "Check whether a port is open on an IP. `reachable` is false when the host itself did not answer.",
+  scan_local: "Like `scan_network()`, but reads your own local files.",
+  scan_network: "Find servers the connected server links to (hosts, known_hosts, SSH config, bash history).",
+  scrub_log: "Remove every line containing `ip` from a remote log file.",
+  server_specs: "The connected server's specs, such as `cpu_ticks`, `max_daemons` and `ram_slots`.",
+  set_char: "Return a copy of the string with the character at `pos` replaced.",
+  sleep: "Wait. Lowers noise a little.",
+  smtp_connect: "Connect to a mail server on port 25. Sending needs no login.",
+  smtp_login: "Log in to a mailbox. Needed before `smtp_read()` for that user.",
+  smtp_read: "Read a mailbox (after `smtp_login()`).",
+  smtp_send: "Send an email. `from` is not checked, so it can be spoofed.",
+  sqli: "Test a web form for SQL injection. The default payload dumps the whole table; a row filter or column list leaks less and is quieter.",
+  stat: "A remote file's mode, permissions, owner, group and size. Reading the file is not required, only reaching it.",
+  store: "Add a server to the Network tab.",
+  stored: "Everything in the Network tab.",
+  su: "Switch user on the connected server.",
+  submit_form: "Submit the form on the current browser page.",
+  term_bg: "Fill the whole panel background with a color. Survives `term_clear()`.",
+  term_box: "Draw a box outline. `style` picks the border characters, including an ASCII set for fonts without box-drawing glyphs.",
+  term_clear: "Clear the panel, move the cursor to (0, 0) and drop all click zones.",
+  term_clear_rect: "Blank the characters in a rectangle. Click zones stay.",
+  term_click_zone: "Make a rectangle clickable: clicks inside it report `id` as `zone_id`. Draws nothing; redeclare after `term_clear()`.",
+  term_color: "Set the colors for later `term_write`/`term_box`/`term_hline`/`term_vline` calls. Takes `Color.*` or `\"#hex\"`.",
+  term_cursor: "Show or hide the panel cursor.",
+  term_fill: "Fill a rectangle's background with a color.",
+  term_hline: "Draw a horizontal line (same styles as `term_box()`).",
+  term_move: "Move the panel cursor.",
+  term_scale: "Font size multiplier (0.5-4.0) for later `term_write()` calls. Survives `term_clear()`.",
+  term_size: "Current size of the script panel. Re-check after input polls if the layout may have changed.",
+  term_vline: "Draw a vertical line (same styles as `term_box()`).",
+  term_write: "Write text at the cursor. Wraps at the right edge and stops at the bottom (no scrolling).",
+  to_char: "Character for a byte value (0-255).",
+  to_code: "Byte value of a character. Inverse of `to_char()`.",
+  touch: "Create an empty remote file if it does not exist yet.",
+  touch_local: "Create an empty local file if it does not exist yet.",
+  traces: "Active traces and servers still cooling down.",
+  ui_form: "Show a form window and wait. Returns the entered values as strings (`{name: value}`), or none if cancelled.",
+  ui_list: "Show a pick list and wait. Returns the chosen item (a list of them with `multi`), or none if cancelled.",
+  ui_progress: "Open or update the progress window (`value` 0.0-1.0). `ui_progress(none)` closes it. Never waits.",
+  unstore: "Remove a server from the Network tab.",
+  upload: "Upload a local file to the connected server.",
+  wget: "Fetch a URL over HTTP, no `connect()` needed. Credentials apply to this request only.",
+  whoami: "Your user name on the connected server, or your account name when not connected.",
+  whois: "Registry lookup for any IP: owner and faction. No connection needed.",
+  write_file: "Write content to a remote file.",
+  write_local: "Save data to a local file.",
+};
+
+// ---- Return shapes -----------------------------------------------------------
+
+type Fields = [string, string][];
+interface Ret {
+  type: string;
+  props?: Fields;
+}
+
+const F = {
+  chip: [["success", "bool"], ["layers_remaining", "number"], ["progress", "number"], ["layer_breached", "bool"], ["firewall_down", "bool"]],
+  firewall: [["active", "bool"], ["layers", "number"], ["layers_remaining", "number"]],
+  vuln: [
+    ["found", "bool"], ["success", "bool"], ["exploited", "bool"], ["progress", "number"],
+    ["vuln_type", "string"], ["description", "string"], ["severity", "string"],
+    ["security_reduction", "number"], ["new_security", "number"], ["tip", "string"],
   ],
-  scan: [
-    ["open", "Boolean"], ["service", "String"], ["version", "String"],
-    ["banner", "String"], ["response_time", "Number"], ["filtered", "Boolean"],
-  ],
-  probeVuln: [
-    ["found", "Boolean"], ["success", "Boolean"], ["exploited", "Boolean"],
-    ["progress", "Number"], ["vuln_type", "String"], ["description", "String"],
-    ["severity", "String"], ["security_reduction", "Number"], ["new_security", "Number"],
-    ["tip", "String"],
-  ],
-  crack: [
-    ["success", "Boolean"], ["progress", "Number"], ["hint", "String"],
-    ["password", "String"], ["attempts", "Number"], ["difficulty", "String"],
-  ],
-  bruteWeb: [
-    ["success", "Boolean"], ["progress", "Number"], ["hint", "String"],
-    ["password", "String"],
-  ],
-  readFile: [
-    ["success", "Boolean"], ["content", "String"], ["size", "Number"],
-    ["owner", "String"], ["encrypted", "Boolean"], ["encryption_type", "Boolean"],
-    ["race_locked", "Boolean"], ["last_modified", "String"], ["error", "String"],
-  ],
-  download: [
-    ["success", "Boolean"], ["path", "String"], ["size", "Number"],
-    ["local_path", "String"], ["owner", "String"], ["error", "String"],
-    ["race_locked", "Boolean"],
-  ],
-  wget: [
-    ["success", "Boolean"], ["path", "String"], ["size", "Number"],
-    ["local_path", "String"], ["error", "String"],
-  ],
-  probeLayer: [
-    ["active", "Boolean"], ["layers", "Number"], ["layers_remaining", "Number"],
-  ],
-  chipLayer: [
-    ["success", "Boolean"], ["layers_remaining", "Number"], ["progress", "Number"],
-    ["layer_breached", "Boolean"], ["firewall_down", "Boolean"],
-  ],
+  page: [["success", "bool"], ["html", "string"]],
+  crack: [["success", "bool"], ["progress", "number"], ["hint", "string"], ["password", "string"]],
   decrypt: [
-    ["success", "Boolean"], ["progress", "Number"], ["content", "String"],
-    ["already_decrypted", "Boolean"], ["attempts", "Number"], ["method_hint", "String"],
+    ["success", "bool"], ["progress", "number"], ["content", "string"],
+    ["already_decrypted", "bool"], ["attempts", "number"], ["method_hint", "string"],
   ],
-  browse: [
-    ["success", "Boolean"], ["html", "String"],
-  ],
-} satisfies Record<string, [string, string][]>;
+  click: [["type", "string"], ["row", "number"], ["col", "number"], ["button", "string"], ["zone_id", "string"]],
+  key: [["type", "string"], ["key", "string"], ["unicode", "string"]],
+} satisfies Record<string, Fields>;
 
-function props(pairs: [string, string][]): { name: string; type: string }[] {
-  return pairs.map(([name, type]) => ({ name, type }));
-}
+const obj = (props: Fields, type = "object"): Ret => ({ type, props });
+const t = (type: string): Ret => ({ type });
 
-// Terse constructor to keep the table below readable.
-function fn(
+const RETURNS: Partial<Record<ApiName, Ret>> = {
+  browse: obj(F.page),
+  brute_web: obj(F.crack),
+  bypass_firewall: obj(F.chip),
+  ceil: t("number"),
+  chip_layer: obj(F.chip),
+  cmd_inject: obj([["success", "bool"], ["output", "string"], ["error", "string"]]),
+  compare: obj([
+    ["changed", "number"], ["only_first", "number"], ["only_second", "number"],
+    ["same", "number"], ["line_by_line", "bool"], ["lines", "list"],
+  ]),
+  connect: obj([
+    ["id", "number"], ["success", "bool"], ["user", "string"], ["banner", "string"],
+    ["hostname", "string"], ["os", "string"], ["port", "number"], ["target", "string"],
+    ["trace_time", "number"], ["ssh_denied", "bool"],
+  ]),
+  crack: obj([
+    ...F.crack, ["attempts", "number"], ["difficulty", "string"],
+    ["pvp_crack", "bool"], ["password_changed", "bool"],
+  ]),
+  daemon_output: t("list[string]"),
+  daemon_stop: t("bool"),
+  daemons: t("list[object]"),
+  db_connect: obj([["success", "bool"], ["user", "string"]]),
+  db_tables: t("list[string]"),
+  decode: t("string"),
+  decrypt: obj(F.decrypt),
+  delete_file: t("bool"),
+  detect: t("string or none"),
+  detect_encryption: obj([["encrypted", "bool"], ["type", "string"], ["error", "string"]]),
+  download: obj([
+    ["success", "bool"], ["path", "string"], ["size", "number"], ["local_path", "string"],
+    ["owner", "string"], ["error", "string"], ["race_locked", "bool"],
+  ]),
+  emit_event: obj([["fired", "bool"], ["jobs_run", "number"], ["capped", "bool"]]),
+  encode: t("string"),
+  exploit_vuln: obj(F.vuln),
+  extract_credentials: t("list[string]"),
+  extract_emails: t("list[string]"),
+  extract_ips: t("list[string]"),
+  extract_urls: t("list[string]"),
+  fast_bypass: obj(F.chip),
+  file_size: t("number"),
+  file_type: t("string"),
+  fill_form: t("bool"),
+  find_forms: obj([["action", "string"], ["fields", "list"]], "list[object]"),
+  find_links: obj([["text", "string"], ["href", "string"]], "list[object]"),
+  floor: t("number"),
+  ftp_anon: t("bool"),
+  ftp_connect: obj([["anon", "bool"]]),
+  ftp_get: obj([["local_path", "string"]]),
+  ftp_list: t("list"),
+  get_args: t("list[string]"),
+  get_click: obj(F.click, "object or none"),
+  get_cpu: t("number"),
+  get_cwd: t("string"),
+  get_detection: t("number"),
+  get_event: obj([...F.click, ["key", "string"], ["unicode", "string"]], "object or none"),
+  get_event_payload: t("object"),
+  get_hostname: t("string"),
+  get_key: obj(F.key, "object or none"),
+  get_my_ip: t("string"),
+  get_noise: t("number"),
+  get_security: t("number"),
+  get_target: obj([["ip", "string"], ["hostname", "string"]]),
+  get_time: t("number"),
+  get_trace_time: t("number"),
+  get_unix_time: t("number"),
+  get_users: t("list"),
+  grab_hash: obj([["hash", "string"], ["salt", "string"], ["security", "number"]]),
+  hash: t("string"),
+  hash_distance: t("number"),
+  hash_string: t("string"),
+  ids_status: t("string"),
+  is_honeypot: t("bool"),
+  list_daemons: t("list[object]"),
+  list_files: obj([
+    ["name", "string"], ["path", "string"], ["type", "string"], ["size", "number"],
+    ["owner", "string"], ["group", "string"], ["mode", "number"],
+  ], "list[object]"),
+  list_jobs: obj([["name", "string"], ["listens_for", "string"], ["status", "string"]], "list[object]"),
+  local_cp: t("bool"),
+  local_crack: obj(F.crack),
+  local_decrypt: obj([["success", "bool"], ["progress", "number"], ["content", "string"], ["local_path", "string"]]),
+  local_mkdir: t("bool"),
+  local_mv: t("bool"),
+  local_rm: t("bool"),
+  mine: obj([["completed", "bool"]]),
+  my_files: obj([["name", "string"], ["path", "string"], ["type", "string"], ["size", "number"]], "list[object]"),
+  netcat: obj([["task", "string"], ["window_seconds", "number"], ["retry_seconds", "number"]]),
+  open_panel: obj([["success", "bool"]]),
+  pair_recv: obj([["from", "string"], ["text", "string"], ["file", "string"], ["at", "number"]], "object or none"),
+  pair_send: t("bool"),
+  parse_target: obj([["user", "string"], ["host", "string"]]),
+  pivot: t("bool"),
+  probe_firewall: obj(F.firewall),
+  probe_layer: obj([...F.firewall, ["progress", "number"]]),
+  probe_vuln: obj(F.vuln),
+  pvp_alarm: t("bool"),
+  rand_int: t("number"),
+  random_char: t("string"),
+  read_file: obj([
+    ["success", "bool"], ["content", "string"], ["size", "number"], ["owner", "string"],
+    ["encrypted", "bool"], ["encryption_type", "string"], ["race_locked", "bool"],
+    ["last_modified", "string"], ["error", "string"],
+  ]),
+  read_local: t("string"),
+  remote_run: t("bool"),
+  remote_running: t("bool"),
+  resolve_hostname: t("string or none"),
+  rm_dir: t("bool"),
+  round: t("number"),
+  scan: obj([
+    ["open", "bool"], ["reachable", "bool"], ["service", "string"], ["version", "string"],
+    ["banner", "string"], ["response_time", "number"], ["filtered", "bool"],
+  ]),
+  scan_local: t("list"),
+  scan_network: t("list"),
+  scrub_log: obj([["removed", "number"], ["remaining", "number"]]),
+  server_specs: obj([["cpu_ticks", "number"], ["max_daemons", "number"], ["ram_slots", "number"]]),
+  set_char: t("string"),
+  smtp_connect: obj([["id", "number"], ["success", "bool"], ["banner", "string"]]),
+  smtp_login: t("bool"),
+  smtp_read: obj([["from", "string"], ["subject", "string"], ["body", "string"]], "list[object]"),
+  smtp_send: t("bool"),
+  sqli: obj([["success", "bool"], ["data", "string"], ["error", "string"]]),
+  stat: obj([
+    ["path", "string"], ["type", "string"], ["size", "number"], ["mode", "number"],
+    ["perms", "string"], ["owner", "string"], ["group", "string"],
+    ["author", "string"], ["made_at", "number"], ["touched_at", "number"],
+  ]),
+  stored: obj([["ip", "string"]], "list[object]"),
+  su: t("bool"),
+  submit_form: obj([...F.page, ["sqli_success", "bool"], ["sqli_data", "string"]]),
+  term_size: t("object"),
+  to_char: t("string"),
+  to_code: t("number"),
+  traces: obj([
+    ["ip", "string"], ["hostname", "string"], ["status", "string"],
+    ["remaining", "number"], ["total", "number"],
+  ], "list[object]"),
+  ui_form: t("object or none"),
+  ui_list: t("any"),
+  upload: t("bool"),
+  wget: obj([
+    ["success", "bool"], ["path", "string"], ["size", "number"],
+    ["local_path", "string"], ["error", "string"],
+  ]),
+  whoami: t("string"),
+  whois: obj([["owner", "string"], ["faction_id", "string"], ["hosted_by", "string"], ["hosted_by_id", "string"]]),
+  write_file: t("bool"),
+};
+
+// ---- Language builtins that are not in the API registry ----------------------
+
+const LANGUAGE = `${DOCS}/language/`;
+
+function builtin(
   name: string,
-  category: BDCategory,
-  args: ArgDoc[],
-  returns: string,
-  description: string,
-  returnProps?: [string, string][],
+  overloads: string[][],
+  params: ParamDoc[],
+  summary: string,
+  returns?: string,
 ): FuncDoc {
   return {
-    name, category, kind: "function", args, returns, description,
-    returnProps: returnProps ? props(returnProps) : undefined,
+    name, kind: "function", category: "Language Builtins", overloads, params, summary,
+    returns, cost: { kind: "builtin" }, docs: LANGUAGE,
   };
 }
 
-function method(
-  name: string,
-  args: ArgDoc[],
-  returns: string,
-  description: string,
-): FuncDoc {
-  return { name, category: "builtin", kind: "method", args, returns, description };
+const LANGUAGE_BUILTINS: FuncDoc[] = [
+  builtin("log", [["msg"]], [{ name: "msg", type: "any" }],
+    "Print a line to the terminal, or to the process log when running in the background.", "none"),
+  builtin("range", [["end"], ["start", "end"], ["start", "end", "step"]], [
+    { name: "start", type: "number", optional: true, default: "0" },
+    { name: "end", type: "number" },
+    { name: "step", type: "number", optional: true, default: "1" },
+  ], "A list of numbers: `range(5)`, `range(1, 5)` or `range(0, 10, 2)`.", "list[number]"),
+  builtin("len", [["x"]], [{ name: "x", type: "string or list" }], "Length of a list or string.", "number"),
+  builtin("str", [["x"]], [{ name: "x", type: "any" }], "Convert a value to a string.", "string"),
+  builtin("int", [["x"]], [{ name: "x", type: "number or string" }],
+    "Convert a number, or a string holding a whole number such as `\"42\"`, to an int. Other strings (`\"3.7\"`, `\"abc\"`) are an error.", "number"),
+  builtin("type", [["x"]], [{ name: "x", type: "any" }],
+    "Type name of a value: `\"number\"`, `\"string\"`, `\"bool\"`, `\"none\"`, `\"list\"`, `\"object\"`, `\"function\"` or `\"builtin\"`.", "string"),
+  builtin("prompt", [["message"]], [{ name: "message", type: "string" }],
+    "Pause a foreground script and read a typed line. Only valid as a statement of its own, not inside a larger expression.", "string"),
+];
+
+// ---- Assemble the function catalog -------------------------------------------
+
+function fromFact(f: (typeof API_FACTS)[number]): FuncDoc {
+  const ret = RETURNS[f.name];
+  return {
+    name: f.name,
+    kind: "function",
+    category: f.category,
+    overloads: f.overloads,
+    params: f.params,
+    summary: SUMMARIES[f.name],
+    returns: ret?.type,
+    returnProps: ret?.props?.map(([name, type]) => ({ name, type })),
+    cost: f.cost,
+    requires: f.requires,
+    aliasOf: f.aliasOf,
+    docs: f.docs,
+  };
 }
 
-const opt = (a: ArgDoc): ArgDoc => ({ ...a, optional: true });
+export const FUNCTIONS: FuncDoc[] = [...API_FACTS.map(fromFact), ...LANGUAGE_BUILTINS].sort(
+  (a, b) => a.name.localeCompare(b.name),
+);
 
-export const FUNCTIONS: FuncDoc[] = [
-  // Core builtins
-  fn("log", "builtin", [{ name: "message", type: "Unknown" }], "Null", "Print to terminal"),
-  fn("range", "builtin", [
-    { name: "start", type: "Number", description: "If this is the only arg, this is stop (starts at 0)" },
-    opt({ name: "stop", type: "Number" }), opt({ name: "step", type: "Number" }),
-  ], "List[Number]", "Numeric range"),
-  fn("len", "builtin", [{ name: "list", type: "List/String" }], "Number", "List or string length"),
-  fn("str", "builtin", [A.val], "String", "Cast to string"),
-  fn("int", "builtin", [A.val], "Number", "Cast to number"),
-  fn("type", "builtin", [A.val], "String", "Get variable type"),
-  fn("get_param", "builtin", [
-    { name: "name", type: "String" }, opt({ name: "fallback", type: "String" }),
-  ], "String", "Read param value"),
-  fn("parse_target", "builtin", [A.target], "Object", "Parse target string into object",
-    [["user", "String"], ["host", "String"]]),
-  fn("exit", "builtin", [], "Null", "Immediately end script"),
+// ---- Methods -------------------------------------------------------------------
 
-  // Network
-  fn("scan", "network", [A.target, A.port], "Object", "Check if a port is open", RET.scan),
-  fn("connect", "network", [A.target, A.port, opt(A.password)], "Object", "Open a connection", RET.connect),
-  fn("disconnect", "network", [A.conn], "Null", "Close connection"),
-  fn("get_target", "network", [], "Object", "Mission Target {ip, hostname}",
-    [["ip", "String"], ["hostname", "String"]]),
-  fn("resolve_hostname", "network", [{ name: "hostname", type: "String" }], "String",
-    "Resolve a hostname to an IP via /etc/hosts"),
-  fn("traces", "network", [], "List[Object]", "Lists active and recovering traces",
-    [["ip", "String"], ["hostname", "String"], ["status", "String"], ["remaining", "Number"], ["total", "Number"]]),
+function method(
+  receiver: "string" | "list" | "object",
+  name: string,
+  overloads: string[][],
+  params: ParamDoc[],
+  returns: string,
+  summary: string,
+): FuncDoc {
+  return { name, kind: "method", category: receiver, overloads, params, returns, summary, docs: LANGUAGE };
+}
 
-  // Security
-  fn("get_security", "security", [A.conn], "Number", "Server security level (0.0-1.0)"),
-  fn("probe_vuln", "security", [A.conn], "Object", "Check next vulnerability (no side effects)", RET.probeVuln),
-  fn("exploit_vuln", "security", [A.conn], "Object", "Chip at it (progressive), lower security", RET.probeVuln),
-  fn("probe_firewall", "security", [A.target], "Object", "Check firewall status", RET.probeLayer),
-  fn("bypass_firewall", "security", [A.target], "Object", "Chip through firewall (progressive)", RET.chipLayer),
+const val: ParamDoc = { name: "value", type: "any" };
 
-  // Auth
-  fn("crack", "auth", [A.conn, A.user], "Object", "Crack a password (progressive)", RET.crack),
-  fn("brute_web", "auth", [A.conn, A.user], "Object", "Crack a web login (progressive)", RET.bruteWeb),
-  fn("local_crack", "auth", [A.user], "Object", "Crack from inside (quieter)", RET.bruteWeb),
-  fn("su", "auth", [A.user, A.password], "Boolean", "Switch user"),
-  fn("get_users", "auth", [A.conn], "List[Object]", "List user accounts",
-    [["name", "String"], ["home", "String"], ["shell", "String"]]),
+export const METHODS: FuncDoc[] = [
+  // string (Language page, "String Methods")
+  method("string", "lower", [[]], [], "string", "Lowercase copy of the string."),
+  method("string", "upper", [[]], [], "string", "Uppercase copy of the string."),
+  method("string", "replace", [["old", "new"]], [{ name: "old", type: "string" }, { name: "new", type: "string" }],
+    "string", "Copy with every `old` replaced by `new`."),
+  method("string", "split", [["sep"]], [{ name: "sep", type: "string" }], "list[string]", "Split at each `sep`."),
+  method("string", "contains", [["sub"]], [{ name: "sub", type: "string" }], "bool", "True if `sub` occurs in the string."),
+  method("string", "starts_with", [["sub"]], [{ name: "sub", type: "string" }], "bool", "True if the string starts with `sub`."),
+  method("string", "ends_with", [["sub"]], [{ name: "sub", type: "string" }], "bool", "True if the string ends with `sub`."),
+  method("string", "find", [["sub"]], [{ name: "sub", type: "string" }], "number", "Index of `sub`, or -1 if not found."),
+  method("string", "substr", [["start"], ["start", "length"]], [
+    { name: "start", type: "number" }, { name: "length", type: "number", optional: true },
+  ], "string", "Part of the string: `\"Hello World\".substr(0, 5)` is `\"Hello\"`."),
+  method("string", "trim", [[]], [], "string", "Copy without leading and trailing whitespace."),
+  method("string", "size", [[]], [], "number", "Length of the string, same as `len(s)`."),
 
-  // Files
-  fn("list_files", "files", [A.conn, A.path], "List[Object]", "List directory contents",
-    [["name", "String"], ["path", "String"], ["type", "String"], ["size", "Number"], ["owner", "String"]]),
-  fn("read_file", "files", [A.conn, A.path], "Object", "Read a file", RET.readFile),
-  fn("write_file", "files", [A.conn, A.path, A.content], "Boolean", "Write to a remote file"),
-  fn("download", "files", [A.conn, A.path], "Object", "Download to ~/downloads/", RET.download),
-  fn("delete_file", "files", [A.conn, A.path], "Boolean", "Delete a file"),
-  fn("file_size", "files", [A.conn, A.path], "Number", "Get file size"),
-  fn("upload", "files", [A.conn, A.path, A.path], "Boolean", "Upload a file to target"),
-  fn("wget", "files", [A.url, A.user, A.password], "Object", "Download over HTTP", RET.wget),
+  // list (Language page, "List Methods")
+  method("list", "append", [["value"]], [val], "none", "Add `value` to the end."),
+  method("list", "pop", [[], ["index"]], [{ name: "index", type: "number", optional: true }], "any",
+    "Remove and return the last item (or the one at `index`)."),
+  method("list", "insert", [["index", "value"]], [{ name: "index", type: "number" }, val], "none",
+    "Insert `value` at `index`, shifting the rest right."),
+  method("list", "remove", [["index"]], [{ name: "index", type: "number" }], "none", "Remove the item at `index`."),
+  method("list", "contains", [["value"]], [val], "bool", "True if `value` is in the list."),
+  method("list", "size", [[]], [], "number", "Number of items, same as `len(l)`."),
 
-  // System
-  fn("get_trace_time", "system", [], "Number", "Seconds remaining before trace completes."),
-  fn("get_noise", "system", [], "Number", "Current noise level (0-100)"),
-  fn("get_cpu", "system", [], "Number", "Current aggregate CPU load across all your running processes (0-100)"),
-  fn("get_my_ip", "system", [], "String", "Your current exit IP (changes with proxy bouncing)"),
-  fn("whoami", "system", [A.conn], "String", "Current user on the connected server"),
-  fn("get_hostname", "system", [], "String", "Returns your current username on the connected server"),
-  fn("sleep", "system", [{ name: "seconds", type: "Number" }], "Null", "Wait. Reduces noise slightly"),
-  { ...fn("get_time", "system", [], "Number", "Seconds remaining before trace completes."), aliasOf: "get_trace_time" },
-  { ...fn("get_detection", "system", [], "Number", "Current noise level (0-100)"), aliasOf: "get_noise" },
-
-  // Local files
-  fn("my_files", "local", [], "List[Object]", "List files on your local machine",
-    [["name", "String"], ["path", "String"], ["type", "String"], ["size", "Number"]]),
-  fn("read_local", "local", [A.path], "String", "Read a local file"),
-  fn("save", "local", [A.path, A.content], "Null", "Save data to a local file"),
-  fn("local_mkdir", "local", [A.path], "Boolean", "Create a directory on your local machine"),
-  fn("local_cp", "local", [
-    { name: "src", type: "String", description: "File to copy" },
-    { name: "dst", type: "String", description: "New location" },
-  ], "Boolean", "Copy a local file"),
-  fn("local_mv", "local", [
-    { name: "src", type: "String", description: "File to move" },
-    { name: "dst", type: "String", description: "New location" },
-  ], "Boolean", "Move/rename a local file"),
-  fn("local_rm", "local", [A.path], "Boolean", "Delete a local file"),
-  { ...fn("write_local", "local", [A.path, A.content], "Null", "Save data to a local file"), aliasOf: "save" },
-
-  // Shop items
-  fn("file_type", "shop", [A.conn, A.path], "String", "Check file type before download (QuietGrab)"),
-  fn("pivot", "shop", [A.conn], "Boolean", "Route through proxy, +15s trace, capped at 5 hops (ProxyChain)"),
-  fn("pivot_clear", "shop", [A.conn], "Null", "Clear the entire proxy chain (ProxyChain)"),
-  fn("scrub_log", "shop", [A.conn, A.path, A.target], "Object", "Remove your IP from log files (LogScrubber)",
-    [["removed", "Number"], ["remaining", "Number"]]),
-  fn("decrypt", "shop", [A.conn, A.path], "Object", "Decrypt a file, progressive (CryptoKit)", RET.decrypt),
-  fn("detect_encryption", "shop", [A.conn, A.path], "Object", "Check encryption type (CryptoKit)",
-    [["encrypted", "Boolean"], ["type", "String"], ["error", "String"]]),
-  fn("is_honeypot", "shop", [A.target, A.port], "Boolean", "Detect honeypot servers (HoneyCheck)"),
-  fn("extract_ips", "shop", [A.content], "List[String]", "Extract IPv4 addresses (PatternKit)"),
-  fn("extract_emails", "shop", [A.content], "List[String]", "Extract email addresses (PatternKit)"),
-  fn("extract_urls", "shop", [A.content], "List[String]", "Extract http/https URLs (PatternKit)"),
-  fn("extract_credentials", "shop", [A.content], "List[String]", "Extract password/key/token (PatternKit)"),
-  fn("fast_bypass", "shop", [A.target], "Object", "Enhanced firewall bypass (FireBreak)", RET.chipLayer),
-  fn("grab_hash", "shop", [A.conn, A.user], "Object", "Retrieve the hash for a user's password (Crack Source)",
-    [["hash", "String"], ["salt", "String"], ["security", "Number"]]),
-  fn("hash_distance", "shop", [
-    { name: "H1", type: "String" }, { name: "H2", type: "String" },
-  ], "Number", "Compare hash strings, zero means identical (Crack Source)"),
-  fn("hash_string", "shop", [
-    A.content, { name: "salt", type: "String" }, opt({ name: "security", type: "Number" }),
-  ], "String", "Hash a string (Crack Source)"),
-  fn("random_char", "shop", [
-    { name: "pos", type: "Number" }, { name: "char", type: "String" },
-  ], "String", "Set character at pos to a random character (Crack Source)"),
-  fn("to_char", "shop", [{ name: "code", type: "Number" }], "String", "Convert ASCII value to character (Crack Source)"),
-  fn("set_char", "shop", [
-    A.content, { name: "pos", type: "Number" }, { name: "char", type: "String" },
-  ], "String", "Set character at pos to a given character (Crack Source)"),
-  fn("probe_layer", "shop", [A.target], "Object", "Low-level firewall probe (Bypass Source)", RET.probeLayer),
-  fn("chip_layer", "shop", [A.target], "Object", "One tick of firewall bypass, no automatic output (Bypass Source)", RET.chipLayer),
-
-  // Web attack vectors
-  fn("sqli", "web", [A.conn, A.url], "Object", "Test a web form for SQL injection",
-    [["success", "Boolean"], ["data", "String"], ["error", "String"]]),
-  fn("cmd_inject", "web", [A.conn, A.url], "Object", "Test a web form for command injection",
-    [["success", "Boolean"], ["output", "String"], ["error", "String"]]),
-  fn("browse", "web", [A.url], "Object", "Fetch a page", RET.browse),
-  fn("click", "web", [{ name: "text", type: "String" }], "Object", "Click a link by its text", RET.browse),
-  fn("fill_form", "web", [
-    { name: "field", type: "String" }, { name: "value", type: "String" },
-  ], "Boolean", "Fill a form field"),
-  fn("submit_form", "web", [], "Object", "Submit the current form", RET.browse),
-  fn("find_links", "web", [{ name: "html", type: "String" }], "List[Object]", "Find links in HTML",
-    [["text", "String"], ["href", "String"]]),
-  fn("find_forms", "web", [{ name: "html", type: "String" }], "List[Object]", "Find forms in HTML",
-    [["action", "String"], ["fields", "Object"]]),
-
-  // Mail / SMTP
-  fn("smtp_connect", "mail", [A.target], "Object", "Open a connection to a mail server (port 25), no auth required",
-    [["id", "Number"], ["success", "Boolean"], ["banner", "String"]]),
-  fn("smtp_login", "mail", [A.conn, A.user, A.password], "Boolean", "Authenticate to a mailbox"),
-  fn("smtp_read", "mail", [A.conn, A.user], "List[Object]", "Read a mailbox. Requires smtp_login() for that user first.",
-    [["from", "String"], ["subject", "String"], ["body", "String"]]),
-  fn("smtp_send", "mail", [
-    A.conn, { name: "from", type: "String" }, { name: "to", type: "String" },
-    { name: "subject", type: "String" }, { name: "body", type: "String" },
-  ], "Boolean", "Send an email"),
+  // object (not on the v2 Language page; carried over from v1)
+  method("object", "keys", [[]], [], "list[string]", "The object's keys."),
+  method("object", "values", [[]], [], "list", "The object's values."),
+  method("object", "has", [["key"]], [{ name: "key", type: "string" }], "bool", "True if `key` is a key of the object."),
 ];
 
-// String / list / object methods, mirroring the *_PROPS maps in builtins.ts.
-export const STRING_METHODS: FuncDoc[] = [
-  method("upper", [], "String", "Convert to uppercase"),
-  method("lower", [], "String", "Convert to lowercase"),
-  method("contains", [{ name: "sub", type: "String" }], "Boolean", "True if sub appears anywhere in the string"),
-  method("find", [{ name: "sub", type: "String" }], "Number", "Index of sub, or -1 if not found"),
-  method("substr", [
-    { name: "start", type: "Number" }, opt({ name: "length", type: "Number" }),
-  ], "String", "Extract a portion of the string"),
-  method("trim", [], "String", "Strip leading and trailing whitespace"),
-  method("starts_with", [{ name: "sub", type: "String" }], "Boolean", "Check the start of a string"),
-  method("ends_with", [{ name: "sub", type: "String" }], "Boolean", "Check the end of a string"),
-  method("replace", [
-    { name: "old", type: "String" }, { name: "new", type: "String" },
-  ], "String", "Swap every occurrence of old with new"),
-  method("split", [{ name: "sep", type: "String" }], "List[String]", "Cut a string into a list at each separator"),
-];
-
-export const LIST_METHODS: FuncDoc[] = [
-  method("append", [A.val], "Null", "Add val to the end of the list"),
-  method("insert", [{ name: "i", type: "Number" }, A.val], "Null", "Insert val at index i, shifting the rest right"),
-  method("pop", [opt({ name: "i", type: "Number" })], "Unknown", "Remove and return the last item, or item at index i"),
-  method("remove", [{ name: "i", type: "Number" }], "Null", "Remove the item at index i"),
-  method("contains", [A.val], "Boolean", "True if val is anywhere in the list"),
-];
-
-export const OBJECT_METHODS: FuncDoc[] = [
-  method("keys", [], "List[String]", "Return a list of the keys in the object"),
-  method("has", [A.val], "Boolean", "Return true if val is a key in the object"),
-  method("values", [], "List[Unknown]", "Return a list of the values for each key in the object"),
-];
+// ---- Keywords, constants, colors ----------------------------------------------
 
 export interface KeywordDoc {
   name: string;
@@ -325,41 +509,84 @@ export interface KeywordDoc {
 }
 
 export const KEYWORDS: KeywordDoc[] = [
+  { name: "var", description: "Declare a variable: `var name = value`." },
+  { name: "func", description: "Define a function: `func name(a, b=10):`. Parameters may have defaults." },
   { name: "if", description: "Run the indented block when the condition is true." },
   { name: "elif", description: "Checked when the preceding `if`/`elif` was false." },
   { name: "else", description: "Runs when every preceding `if`/`elif` was false." },
   { name: "while", description: "Repeat the block while the condition stays true." },
-  { name: "for", description: "Iterate over a list: `for item in list:`." },
-  { name: "break", description: "Exit the innermost loop immediately." },
+  { name: "for", description: "Loop over a list: `for item in list:` or `for i in range(10):`." },
+  { name: "in", description: "Separates the loop variable from the list in `for x in list:`." },
+  { name: "break", description: "Leave the innermost loop." },
   { name: "continue", description: "Skip to the next iteration of the innermost loop." },
-  { name: "return", description: "Return a value from the current function." },
-  { name: "func", description: "Define a function: `func name(args):`." },
-  { name: "var", description: "Declare a variable: `var name = value`." },
-  { name: "import", description: "Import a module, optionally aliased: `import \"path\" as name`." },
-  { name: "as", description: "Bind an import to a name: `import \"path\" as name`." },
-  { name: "in", description: "Membership test, and the loop separator in `for x in list`." },
-  { name: "and", description: "Boolean AND. True when both sides are true." },
-  { name: "or", description: "Boolean OR. True when either side is true." },
-  { name: "not", description: "Boolean NOT. Inverts a boolean." },
-  { name: "true", description: "Boolean literal." },
-  { name: "false", description: "Boolean literal." },
-  { name: "null", description: "The null value." },
+  { name: "return", description: "Return from the current function, optionally with a value." },
+  { name: "pass", description: "Do nothing. A placeholder where a statement is required." },
+  { name: "try", description: "Run a block and catch runtime errors instead of halting: `try:` ... `catch e:`. Works across nested calls." },
+  { name: "catch", description: "Handle an error from the `try` block: `catch e:`. `e.message` and `e.line` describe it." },
+  {
+    name: "render",
+    description:
+      "`render:` block. Needs an open grid panel (`open_panel()`). Statements inside are free (no ticks), " +
+      "but only free API calls (`term_*`, `get_event`, `get_click`, `get_key`, `to_char`, ...) are allowed; " +
+      "anything else is a hard error. Shares the surrounding scope.",
+  },
+  { name: "import", description: "Load another script: `import \"name\"`. Bare names are looked up along `path` in blackdoor.conf." },
+  { name: "as", description: "Bind an import to a name." },
+  { name: "and", description: "Logical AND." },
+  { name: "or", description: "Logical OR." },
+  { name: "not", description: "Logical NOT." },
+  { name: "true", description: "Boolean literal (`type()` is `\"bool\"`)." },
+  { name: "false", description: "Boolean literal (`type()` is `\"bool\"`)." },
+  {
+    name: "none",
+    description: "The absence of a value (like null/None elsewhere). Most API calls return `none` on failure instead of raising.",
+  },
 ];
 
-// ---- Lookup indexes -------------------------------------------------------
+export const COLORS = ["red", "green", "amber", "cyan", "purple", "white", "muted"] as const;
+
+export const COLOR_DOC =
+  "Named panel color for `term_color()`, `term_bg()` and `term_fill()`. " +
+  "Those also accept a `\"#hex\"` string.";
+
+/** Fields of the error bound by `catch e:`. */
+export const ERROR_PROPS: PropDoc[] = [
+  { name: "message", type: "string" },
+  { name: "line", type: "number" },
+];
+
+// ---- Lookup indexes -------------------------------------------------------------
 
 export const FUNCTION_MAP = new Map(FUNCTIONS.map((f) => [f.name, f]));
-export const STRING_METHOD_MAP = new Map(STRING_METHODS.map((f) => [f.name, f]));
-export const LIST_METHOD_MAP = new Map(LIST_METHODS.map((f) => [f.name, f]));
-export const OBJECT_METHOD_MAP = new Map(OBJECT_METHODS.map((f) => [f.name, f]));
 export const KEYWORD_MAP = new Map(KEYWORDS.map((k) => [k.name, k]));
 
-// A method name may exist on more than one container type (e.g. `contains`).
-export const ALL_METHODS_BY_NAME = new Map<string, FuncDoc[]>();
-for (const list of [STRING_METHODS, LIST_METHODS, OBJECT_METHODS]) {
-  for (const m of list) {
-    const arr = ALL_METHODS_BY_NAME.get(m.name);
-    if (arr) arr.push(m);
-    else ALL_METHODS_BY_NAME.set(m.name, [m]);
+/** A method name may exist on several receiver types (e.g. `contains`, `size`). */
+export const METHODS_BY_NAME = new Map<string, FuncDoc[]>();
+for (const m of METHODS) {
+  const list = METHODS_BY_NAME.get(m.name);
+  if (list) list.push(m);
+  else METHODS_BY_NAME.set(m.name, [m]);
+}
+
+export interface PropertyInfo {
+  type: string;
+  /** Functions whose return value (or list items) carry this field. */
+  owners: FuncDoc[];
+  /** Set when the field belongs to the error bound by `catch e:`. */
+  isError?: boolean;
+}
+
+/** Field name -> type and owners, so `res.success` can be explained by name alone. */
+export const PROPERTY_INDEX = new Map<string, PropertyInfo>();
+for (const fn of FUNCTIONS) {
+  for (const p of fn.returnProps ?? []) {
+    const info = PROPERTY_INDEX.get(p.name);
+    if (!info) PROPERTY_INDEX.set(p.name, { type: p.type, owners: [fn] });
+    else if (!info.owners.includes(fn)) info.owners.push(fn);
   }
+}
+for (const p of ERROR_PROPS) {
+  const info = PROPERTY_INDEX.get(p.name);
+  if (info) info.isError = true;
+  else PROPERTY_INDEX.set(p.name, { type: p.type, owners: [], isError: true });
 }

@@ -1,24 +1,32 @@
 # Blackdoor (.bd) for VS Code
 
-Syntax highlighting and hover docs for `.bd` scripts from the game [Blackdoor](https://store.steampowered.com/app/4562430/Blackdoor/).
+Language support for `.bd` scripts (BDScript) from the game [Blackdoor](https://store.steampowered.com/app/4562430/Blackdoor/), following the **v2** [language](https://blackdoor.tools/docs/2/language/) and [API](https://blackdoor.tools/docs/2/api/) docs.
 
 ## Features
 
-- Highlighting for keywords, strings, numbers, comments and operators
-- Built-in functions (`log`, `range`, `len`, ...) and the full game API (`connect`, `crack`, `list_files`, ...) are recognized, but only when called, so a variable named `save` or a property like `f.type` is not mistaken for a function
-- Method calls (`s.lower()`, `list.append(x)`), property access (`conn.success`) and user-defined functions
-- **Hover docs**: hover any builtin, API function or method to see its signature, description, arguments and return type. Hovering a returned-object field (like `res.success`) names its type and where it comes from. Keywords have short explanations too.
-- Comment toggling, bracket and quote auto-closing, auto-indent after `if`/`for`/`while`/`func` lines ending in `:`
+- **Highlighting** for the whole v2 language: `var`/`func`, `if`/`elif`/`else`, `for`/`while`, `try`/`catch`, `pass`, `render:` blocks, `none`, `Color.*` constants, bitwise operators, strings and comments
+- **All 154 API functions and every language builtin** are recognized, but only when called. A variable named `save` or a property like `f.type` is not mistaken for a function
+- **Hover docs** for every builtin, API function, method and keyword:
+  - every call shape (`crack(conn)` / `crack(conn, username)`), typed parameters and return type
+  - **tick cost** (`+3 ticks`, or *free, usable in `render:`*), the **shop tool it needs** (`requires CryptoKit ($500)`) and its category
+  - a link to the function's page in the official docs
+  - returned-object fields (`res.success`, `ev.zone_id`, `e.message` in a `catch e:` block)
+- **Completions** for API functions, builtins, keywords, `Color.*`, methods and known result fields after a `.`, plus the functions and variables in the current file
+- **Signature help** while typing arguments, with every overload of the function
+- **Outline**, breadcrumbs and *Go to Symbol* for `func` and top-level `var`
+- The script's own `func` wins over an API function with the same name, and its hover says what it shadows
+- Comment toggling, bracket and quote auto-closing, auto-indent after `if`/`for`/`while`/`func`/`try`/`catch`/`render:` lines and dedent after `return`/`break`/`continue`/`pass`
 
-## Hover docs
+## How the docs are matched
 
-The hover is driven by a static catalog of the game's functions (`src/data/api.ts`), not by analysing your script, so it is instant and never gets confused by a half-typed line. It reads the shape around the cursor to decide what to show:
+Hover, completion and signature help are driven by a static catalog of the game's API, not by analysing your script. They are instant and never get confused by a half-typed line. The extension decides what to show from the shape around the cursor:
 
-- `crack(` → the `crack` function doc
-- `.lower(` → the string `lower` method
-- `conn.success` (no call) → the `success` field, typed `Boolean`, noted as coming from `connect()`
+- `crack(` shows the `crack` function
+- `.lower(` shows the string `lower` method
+- `conn.user` (not a call) shows the `user` field and which functions return it
+- `Color.red` shows the named color
 
-Because there is no type inference yet, a method name that exists on more than one type (like `contains`, on both strings and lists) shows all matching variants. Full per-variable type deduction is a later roadmap item.
+Because there is no type inference, a method name that exists on more than one type (like `contains` or `size`, on both strings and lists) shows every matching variant, and fields are matched by name.
 
 ## Colors
 
@@ -40,39 +48,55 @@ All scopes end in `.blackdoor`.
 
 | Token | Scope | Default color |
 | --- | --- | --- |
-| `if`, `for`, `return`, `import`, `as` | `keyword.control` | orange `#DB9E45` |
+| `if`, `for`, `try`, `catch`, `pass`, `return`, `import`, ... | `keyword.control` | orange `#DB9E45` |
+| `render` (in `render:`) | `keyword.control.render` | orange |
 | `and`, `or`, `not`, `in` | `keyword.operator.word` | orange |
 | `var`, `func` | `storage.type` | orange |
 | variables | `variable.other` | light grey `#B8B8B8` |
 | properties (`conn.success`) | `variable.other.property` | light grey |
-| `log`, `len`, `range`, ... | `support.function.builtin` | purple `#9A88DD` |
-| `connect`, `crack`, ... | `support.function.api` | purple |
+| `log`, `len`, `range`, `round`, ... | `support.function.builtin` | purple `#9A88DD` |
+| `connect`, `crack`, `term_write`, ... | `support.function.api` | purple |
 | `.lower()` | `support.function.method` | purple |
 | other calls | `entity.name.function` | purple |
 | strings | `string.quoted` | blue `#49B3E3` |
 | numbers | `constant.numeric` | blue |
-| `true`, `false`, `null` | `constant.language` | blue |
-| comments | `comment.line.number-sign` | dark grey `#9A9A9A` |
+| `true`, `false`, `none` | `constant.language` | blue |
+| `Color` / `.red` in `Color.red` | `support.class.color` / `support.constant.color` | blue |
+| comments, including `# @param` lines | `comment.line.number-sign` | dark grey `#9A9A9A` |
 | `( ) [ ] { } , : ;` | `punctuation` | dark grey |
 | `.` | `punctuation` / `punctuation.accessor` | dark grey |
 | operators | `keyword.operator` | dark grey |
 | escapes (`\n`) | `constant.character.escape` | dark grey |
 
+`# @param` lines are highlighted as plain comments on purpose, as in the game's editor.
+
 ## Development
 
-The extension has a TypeScript build (grammar and colors stay declarative).
-
 - `npm install` once, then `npm run compile` (or `npm run watch`)
-- Press `F5` to launch an Extension Development Host with the extension loaded
-- Open any `.bd` file and hover a function to test
+- Press `F5` to launch an Extension Development Host, open [examples/sample.bd](examples/sample.bd) and hover around
+- `npm run check` compiles, verifies the grammar is in sync with the catalog and runs the lexical/catalog tests (publishing runs it too)
+
+### Updating to new game docs
+
+The API catalog is generated from the official docs, so a game update is mostly mechanical:
+
+1. `npm run docs:fetch` downloads the docs into `docs-cache/v2/` (git-ignored)
+2. `npm run docs:gen` regenerates [src/data/api.generated.ts](src/data/api.generated.ts): names, call shapes, parameter types, tick cost, required tool, category and docs link
+3. `npm run compile`: the compiler names every new function that still needs a one-line summary in [src/data/api.ts](src/data/api.ts), and every removed one
+4. `npm run grammar` rewrites the grammar's function lists from the catalog
+
+Summaries and return shapes in `api.ts` are written by hand; the docs' own text is not bundled.
 
 ## Known limitations
 
-- No diagnostics or go-to-definition yet, and no per-variable type deduction (see [ROADMAP.md](https://github.com/mergedeyes/vscode-blackdoor/blob/main/ROADMAP.md))
+- No per-variable type inference, so fields and methods are matched by name, not by the receiver's type
+- The v2 docs describe few return values. Where they say nothing, field lists are carried over from v1 and may be stale
+- No diagnostics yet (see [ROADMAP.md](https://github.com/mergedeyes/vscode-blackdoor/blob/main/ROADMAP.md))
 
 ## Credits
 
-The list of built-in and API functions, and their descriptions, is adapted from [BD-Extension](https://github.com/Procdox/BD-Extension) by Andrew (pb_ozai), MIT licensed.
+- API facts come from the official [Blackdoor docs](https://blackdoor.tools/docs/2/)
+- The v1 return-field lists and object methods were adapted from [BD-Extension](https://github.com/Procdox/BD-Extension) by Andrew (pb_ozai), MIT licensed
 
 ## License
 

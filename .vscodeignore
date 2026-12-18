@@ -12,3 +12,6 @@ ROADMAP.md
 CHANGELOG.md
 **/*.map
 *.vsix
+docs-cache/**
+scripts/**
+package-lock.json
