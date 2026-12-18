@@ -84,7 +84,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           pattern: server-*
-          path: binaries
+          path: ${{ runner.temp }}/binaries # outside the checkout, so vsce can't pack it
           merge-multiple: true # -> binaries/<rust target>/blackdoor-lsp[.exe]
       # vsce runs "vscode:prepublish" (npm run check: compile, grammar and catalog
       # sync, tests; then the bundle) for every package, so a broken build never
@@ -93,9 +93,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p vsix
+          binaries() { unzip -Z1 "$1" | grep -c 'blackdoor-lsp' || true; }
           pack() { # <vscode target> <rust target> <binary name>
-            node scripts/stage-server.mjs "binaries/$2/$3"
+            node scripts/stage-server.mjs "$RUNNER_TEMP/binaries/$2/$3"
             npx --yes @vscode/vsce@4.1.1 package --no-dependencies --readme-path out/README.marketplace.md --target "$1" --out "vsix/blackdoor-$1.vsix"
+            n=$(binaries "vsix/blackdoor-$1.vsix")
+            if [ "$n" != 1 ]; then echo "::error::blackdoor-$1.vsix contains $n server binaries, expected 1"; exit 1; fi
           }
           pack linux-x64    x86_64-unknown-linux-musl  blackdoor-lsp
           pack alpine-x64   x86_64-unknown-linux-musl  blackdoor-lsp
@@ -107,6 +110,8 @@ jobs:
           pack darwin-arm64 aarch64-apple-darwin       blackdoor-lsp
           rm -rf server/bin
           npx --yes @vscode/vsce@4.1.1 package --no-dependencies --readme-path out/README.marketplace.md --out blackdoor-universal.vsix
+          n=$(binaries blackdoor-universal.vsix)
+          if [ "$n" != 0 ]; then echo "::error::blackdoor-universal.vsix contains $n server binaries, expected none"; exit 1; fi
           ls -l vsix *.vsix
       - uses: actions/upload-artifact@v7
         with:

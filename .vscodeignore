@@ -18,5 +18,6 @@ docs-cache/**
 scripts/**
 package-lock.json
 images/icon.svg
+binaries/**
 server/**
 !server/bin/**
