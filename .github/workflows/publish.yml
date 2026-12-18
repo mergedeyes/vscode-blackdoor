@@ -31,33 +31,45 @@ permissions:
   contents: read
 
 jobs:
+  # One job per runner; a job may build several targets. Both Mac targets share
+  # one macOS runner (the scarcest kind, so a release waits for only one).
+  # Each job uploads binaries/<rust target>/blackdoor-lsp[.exe].
   server:
-    name: server (${{ matrix.target }})
+    name: server (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: true
       matrix:
         include:
-          - { target: x86_64-unknown-linux-musl, os: ubuntu-latest }
-          - { target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm }
-          - { target: x86_64-pc-windows-msvc, os: windows-latest }
-          - { target: aarch64-pc-windows-msvc, os: windows-latest }
-          - { target: x86_64-apple-darwin, os: macos-latest }
-          - { target: aarch64-apple-darwin, os: macos-latest }
+          - { name: linux-x64, os: ubuntu-latest, targets: x86_64-unknown-linux-musl }
+          - { name: linux-arm64, os: ubuntu-24.04-arm, targets: aarch64-unknown-linux-musl }
+          - { name: windows-x64, os: windows-latest, targets: x86_64-pc-windows-msvc }
+          - { name: windows-arm64, os: windows-latest, targets: aarch64-pc-windows-msvc }
+          - { name: macos, os: macos-latest, targets: aarch64-apple-darwin x86_64-apple-darwin }
     steps:
       - uses: actions/checkout@v7
-      - run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }} && rustup default stable
-      - run: cargo test --locked
+      - run: rustup toolchain install stable --profile minimal && rustup default stable && rustup target add ${{ matrix.targets }}
+      - run: cargo test --locked # on the runner's own platform
         working-directory: server
-        if: matrix.target != 'aarch64-pc-windows-msvc' && matrix.target != 'x86_64-apple-darwin' # cross builds can't run
-      - run: cargo build --locked --release --target ${{ matrix.target }}
+      - name: Build
         working-directory: server
+        run: |
+          set -euo pipefail
+          for t in ${{ matrix.targets }}; do
+            cargo build --locked --release --target "$t"
+            mkdir -p "../binaries/$t"
+            for f in blackdoor-lsp blackdoor-lsp.exe; do
+              if [ -f "target/$t/release/$f" ]; then cp "target/$t/release/$f" "../binaries/$t/"; fi
+            done
+          done
+          ls -lR ../binaries
       - uses: actions/upload-artifact@v7
         with:
-          name: server-${{ matrix.target }}
-          path: |
-            server/target/${{ matrix.target }}/release/blackdoor-lsp
-            server/target/${{ matrix.target }}/release/blackdoor-lsp.exe
+          name: server-${{ matrix.name }}
+          path: binaries/
           if-no-files-found: error
 
   package:
@@ -71,7 +83,9 @@ jobs:
       - run: npm ci
       - uses: actions/download-artifact@v8
         with:
+          pattern: server-*
           path: binaries
+          merge-multiple: true # -> binaries/<rust target>/blackdoor-lsp[.exe]
       # vsce runs "vscode:prepublish" (npm run check: compile, grammar and catalog
       # sync, tests; then the bundle) for every package, so a broken build never
       # reaches the Marketplace.
@@ -80,7 +94,7 @@ jobs:
           set -euo pipefail
           mkdir -p vsix
           pack() { # <vscode target> <rust target> <binary name>
-            node scripts/stage-server.mjs "binaries/server-$2/$3"
+            node scripts/stage-server.mjs "binaries/$2/$3"
             npx --yes @vscode/vsce@4.1.1 package --no-dependencies --target "$1" --out "vsix/blackdoor-$1.vsix"
           }
           pack linux-x64    x86_64-unknown-linux-musl  blackdoor-lsp
