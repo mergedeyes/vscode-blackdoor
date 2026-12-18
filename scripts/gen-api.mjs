@@ -30,6 +30,8 @@ const OVERRIDES = {
   // The parameter table documents an unnamed optional third argument
   // ("An id_rsa path or password, when authenticating inline").
   connect: { unnamed: { 3: "credential" } },
+  // Script Panels page: "ui_progress(none) closes it", a shape the index omits.
+  ui_progress: { overloads: [["title", "value"], ["title", "value", "status"], ["none"]] },
 };
 
 const decode = (s) =>
@@ -63,17 +65,38 @@ function parseCost(meta) {
   return { cost, requires: req ? { item: req[1], price: Number(req[2]) } : undefined };
 }
 
-/** Parameter table rows -> [{ names, type }] */
+/** Parameter table rows -> [{ label, type, description }] */
 function parseParamTable(page) {
   const body = /id="parameters".*?<tbody>(.*?)<\/tbody>/s.exec(page)?.[1];
   if (!body) return [];
   return [...body.matchAll(/<tr>(.*?)<\/tr>/gs)].map((row) => {
     const cells = [...row[1].matchAll(/<td>(.*?)<\/td>/gs)].map((c) => decode(c[1]));
-    return { label: cells[0], type: cells[1] };
+    return { label: cells[0], type: cells[1], description: cells[2] ?? "" };
   });
 }
 
-const isIdent = (s) => /^[A-Za-z_]\w*$/.test(s);
+/**
+ * The literal values a string parameter takes, when its description is
+ * nothing but a list of them: `"base64", "hex", "rot13" or "url".` or
+ * `Optional - "grid" (default, ...) or "log" (...).` Anything looser (prose
+ * that merely quotes an example) yields undefined.
+ */
+function parseChoices(type, description) {
+  if (type !== "string") return undefined;
+  let text = description;
+  // Drop parenthesized asides, innermost first: "(... log() calls)".
+  for (let prev = ""; prev !== text; ) [prev, text] = [text, text.replace(/\([^()]*\)/g, "")];
+  const bare = text
+    .replace(/^Optional\s*-\s*/i, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/\s*\.$/, "");
+  if (!/^"[^"]+"(?:(?:,| or|, or) "[^"]+")+$/.test(bare)) return undefined;
+  return [...bare.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+}
+
+// Literal values in a call shape ("user@host", none) are placeholders, not names.
+const isIdent = (s) => /^[A-Za-z_]\w*$/.test(s) && !["none", "true", "false"].includes(s);
 
 async function main() {
   const index = await readFile(join(CACHE, "api.html"), "utf8");
@@ -87,9 +110,10 @@ async function main() {
     let { name, overloads } = parseSignature(sig);
     const o = OVERRIDES[name] ?? {};
     const types = { ...(o.types ?? {}) };
+    const choices = {};
 
     const page = await readFile(join(CACHE, "api", `${slug}.html`), "utf8").catch(() => "");
-    for (const { label, type } of parseParamTable(page)) {
+    for (const { label, type, description } of parseParamTable(page)) {
       const unnamed = /^\((\d)(?:st|nd|rd|th), optional\)$/.exec(label);
       if (unnamed) {
         const pos = Number(unnamed[1]);
@@ -99,7 +123,10 @@ async function main() {
         types[pname] = type;
         continue;
       }
-      for (const n of label.split(",").map((s) => s.trim())) types[n] ??= type;
+      for (const n of label.split(",").map((s) => s.trim())) {
+        types[n] ??= type;
+        choices[n] ??= parseChoices(type, description);
+      }
     }
     if (o.overloads) overloads = o.overloads;
 
@@ -115,7 +142,12 @@ async function main() {
     for (const p of new Set(ordered)) {
       if (!p) continue;
       const optional = named.some((ov) => !ov.includes(p));
-      params.push({ name: p, ...(types[p] ? { type: types[p] } : {}), ...(optional ? { optional } : {}) });
+      params.push({
+        name: p,
+        ...(types[p] ? { type: types[p] } : {}),
+        ...(optional ? { optional } : {}),
+        ...(choices[p] ? { choices: choices[p] } : {}),
+      });
     }
 
     const { cost, requires } = parseCost(decode(rawMeta));
@@ -153,6 +185,8 @@ async function main() {
     "  type?: string;",
     "  /** True when at least one documented call shape leaves this parameter out. */",
     "  optional?: boolean;",
+    "  /** The literal strings the docs list for it, e.g. [\"base64\", \"hex\"]. */",
+    "  choices?: string[];",
     "}",
     "",
     "export type ApiName =",

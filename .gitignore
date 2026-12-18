@@ -3,3 +3,6 @@ node_modules/
 out/
 # Local copy of the Blackdoor docs (npm run docs:fetch). Not ours to redistribute.
 docs-cache/
+dist/
+server/target/
+server/bin/

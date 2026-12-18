@@ -1,0 +1,116 @@
+# SYNTAX TEST "source.blackdoor" "BDScript v2 grammar (based on examples/sample.bd)"
+# @param target "Server to connect to" default="10.0.0.5"
+# <-------------------------------------------------------- comment.line.number-sign.blackdoor
+import "utils" as u
+# <------ keyword.control.blackdoor
+#      ^^^^^^^ string.quoted.blackdoor
+#              ^^ keyword.control.blackdoor
+#                 ^ variable.other.blackdoor
+
+var target = get_param("target")
+# <--- storage.type.blackdoor
+#   ^^^^^^ variable.other.blackdoor
+#          ^ keyword.operator.blackdoor
+#            ^^^^^^^^^ support.function.builtin.blackdoor
+#                     ^ punctuation.blackdoor
+#                      ^^^^^^^^ string.quoted.blackdoor
+
+func try_login(conn, user="root"):
+# <---- storage.type.blackdoor
+#    ^^^^^^^^^ entity.name.function.blackdoor
+#              ^^^^ variable.other.blackdoor
+#                                ^ punctuation.blackdoor
+    var res = crack(conn, user)
+#             ^^^^^ support.function.api.blackdoor
+    while not res.success and res.progress < 1:
+#   ^^^^^ keyword.control.blackdoor
+#         ^^^ keyword.operator.word.blackdoor
+#                ^ punctuation.accessor.blackdoor
+#                 ^^^^^^^ variable.other.property.blackdoor
+#                         ^^^ keyword.operator.word.blackdoor
+#                                            ^ constant.numeric.blackdoor
+    return res
+#   ^^^^^^ keyword.control.blackdoor
+
+# API and builtin names are only functions when called
+var save = {"a": 1.5, 'b': [1, 2, none], name: "bare key"}
+#   ^^^^ variable.other.blackdoor
+#                ^^^ constant.numeric.blackdoor
+#                     ^^^ string.quoted.blackdoor
+#                                 ^^^^ constant.language.blackdoor
+save("x", save)
+# <---- support.function.api.blackdoor
+#         ^^^^ variable.other.blackdoor
+
+# a property or method named like a builtin stays a property / method
+if f.type != "dir" and f.name.ends_with('.log'):
+#    ^^^^ variable.other.property.blackdoor
+#         ^^ keyword.operator.blackdoor
+#                        ^^^^ variable.other.property.blackdoor
+#                            ^ punctuation.accessor.blackdoor
+#                             ^^^^^^^^^ support.function.method.blackdoor
+#                                       ^^^^^^ string.quoted.blackdoor
+    u.helper(f.len)
+#     ^^^^^^ support.function.method.blackdoor
+#              ^^^ variable.other.property.blackdoor
+    cfg.save(f.type(), connect)
+#       ^^^^ support.function.method.blackdoor
+#              ^^^^ support.function.method.blackdoor
+#                      ^^^^^^^ variable.other.blackdoor
+elif true:
+# <---- keyword.control.blackdoor
+#    ^^^^ constant.language.blackdoor
+    pass
+#   ^^^^ keyword.control.blackdoor
+else:
+# <---- keyword.control.blackdoor
+    exit()
+#   ^^^^ support.function.builtin.blackdoor
+
+# a "#" inside a string does not start a comment; escapes are marked
+log("file: # not a comment\n") # real comment
+#   ^^^^^^^^^^^^^^^^^^^^^^^ string.quoted.blackdoor
+#                         ^^ constant.character.escape.blackdoor
+#                              ^^^^^^^^^^^^^^ comment.line.number-sign.blackdoor
+
+# operators
+x = 1 << 2 ^ ~flags & mask | bits % 3
+#     ^^ keyword.operator.blackdoor
+#          ^ keyword.operator.blackdoor
+#            ^ keyword.operator.blackdoor
+#                   ^ keyword.operator.blackdoor
+#                          ^ keyword.operator.blackdoor
+#                                 ^ keyword.operator.blackdoor
+count += 1
+#     ^^ keyword.operator.blackdoor
+
+try:
+# <--- keyword.control.blackdoor
+    raise("giving up")
+#   ^^^^^ support.function.builtin.blackdoor
+catch e:
+# <----- keyword.control.blackdoor
+#     ^ variable.other.blackdoor
+    log(e.message)
+#         ^^^^^^^ variable.other.property.blackdoor
+
+# render: is a keyword only as a block opener
+while true:
+    render:
+#   ^^^^^^ keyword.control.render.blackdoor
+#         ^ punctuation.blackdoor
+        term_color(Color.amber, "#101010")
+#       ^^^^^^^^^^ support.function.api.blackdoor
+#                  ^^^^^ support.class.color.blackdoor
+#                       ^ punctuation.accessor.blackdoor
+#                        ^^^^^ support.constant.color.blackdoor
+#                               ^^^^^^^^^ string.quoted.blackdoor
+var render = 1
+#   ^^^^^^ variable.other.blackdoor
+
+# an unterminated string stops at the end of its line
+var broken = "unterminated
+#            ^^^^^^^^^^^^^ string.quoted.blackdoor
+var after = 1
+# <--- storage.type.blackdoor
+#   ^^^^^ variable.other.blackdoor

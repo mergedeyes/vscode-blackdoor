@@ -1,0 +1,100 @@
+{
+  "Function": {
+    "prefix": "func",
+    "body": ["func ${1:name}(${2:args}):", "\t${0:pass}"],
+    "description": "Define a function"
+  },
+  "If": {
+    "prefix": "if",
+    "body": ["if ${1:condition}:", "\t${0:pass}"],
+    "description": "if block"
+  },
+  "If / else": {
+    "prefix": "ifelse",
+    "body": ["if ${1:condition}:", "\t${2:pass}", "else:", "\t${0:pass}"],
+    "description": "if / else blocks"
+  },
+  "If / elif / else": {
+    "prefix": "ifelif",
+    "body": ["if ${1:condition}:", "\t${2:pass}", "elif ${3:condition}:", "\t${4:pass}", "else:", "\t${0:pass}"],
+    "description": "if / elif / else blocks"
+  },
+  "Elif": {
+    "prefix": "elif",
+    "body": ["elif ${1:condition}:", "\t${0:pass}"],
+    "description": "elif block"
+  },
+  "For in list": {
+    "prefix": "for",
+    "body": ["for ${1:item} in ${2:items}:", "\t${0:pass}"],
+    "description": "Loop over a list"
+  },
+  "For in range": {
+    "prefix": "forr",
+    "body": ["for ${1:i} in range(${2:10}):", "\t${0:pass}"],
+    "description": "Loop over range(n)"
+  },
+  "While": {
+    "prefix": "while",
+    "body": ["while ${1:condition}:", "\t${0:pass}"],
+    "description": "while loop"
+  },
+  "Try / catch": {
+    "prefix": "try",
+    "body": ["try:", "\t${1:pass}", "catch ${2:e}:", "\tlog(\"error: \" + ${2:e}.message + \" (line \" + str(${2:e}.line) + \")\")$0"],
+    "description": "Catch a runtime error; e.message and e.line describe it"
+  },
+  "Script parameter": {
+    "prefix": "param",
+    "body": ["# @param ${1:name} \"${2:description}\" ${3|default=\"value\",optional|}", "var ${1:name} = get_param(\"${1:name}\")$0"],
+    "description": "Declare a # @param (must be in the leading comment block) and read it"
+  },
+  "Render loop": {
+    "prefix": "panel",
+    "body": [
+      "var panel = open_panel()",
+      "if not panel.success:",
+      "\tlog(\"no script panel in this layout\")",
+      "\treturn",
+      "term_cursor(false)",
+      "while true:",
+      "\tvar ev = get_event()",
+      "\trender:",
+      "\t\tif ev != none and ev.type == \"${1|click,key|}\":",
+      "\t\t\t${0:term_write(\"*\")}",
+      "\tsleep(${2:0.05})"
+    ],
+    "description": "open_panel() and a get_event() loop with a render: block"
+  },
+  "Render block": {
+    "prefix": "render",
+    "body": ["render:", "\t${0:term_write(\"\")}"],
+    "description": "render: block (only free calls inside, no ticks)"
+  },
+  "Connect and crack": {
+    "prefix": "connect",
+    "body": [
+      "var conn = connect(${1:target}, ${2:22})",
+      "if not conn.success:",
+      "\tlog(\"could not reach \" + ${1:target})",
+      "\texit()",
+      "var res = crack(conn${3:, \"root\"})",
+      "while not res.success:",
+      "\tsleep(0.1)",
+      "\tres = crack(conn${3:, \"root\"})",
+      "$0",
+      "disconnect(conn)"
+    ],
+    "description": "Connect over SSH, crack a user until it succeeds, disconnect"
+  },
+  "Daemon": {
+    "prefix": "daemon",
+    "body": [
+      "func ${1:on_event}(payload):",
+      "\t${0:pass}",
+      "",
+      "daemon_listen(\"${2:interval}\", ${3:60}, ${1:on_event})"
+    ],
+    "description": "A one-parameter callback planted with daemon_listen(). For \"interval\" the middle argument is the period in seconds; for other events it can be left out"
+  }
+}

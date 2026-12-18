@@ -27,6 +27,8 @@ export interface ParamDoc {
   optional?: boolean;
   /** Default value, as written in source, when documented. */
   default?: string;
+  /** The literal strings the docs list for it, e.g. ["base64", "hex"]. */
+  choices?: string[];
 }
 
 export interface PropDoc {
@@ -235,6 +237,11 @@ const F = {
     ["already_decrypted", "bool"], ["attempts", "number"], ["method_hint", "string"],
   ],
   click: [["type", "string"], ["row", "number"], ["col", "number"], ["button", "string"], ["zone_id", "string"]],
+  // GET /api/connection-schema of the game's local API: what connect() and su() return.
+  connection: [
+    ["id", "number"], ["success", "bool"], ["user", "string"], ["banner", "string"],
+    ["hostname", "string"], ["os", "string"], ["target", "string"], ["trace_time", "number"],
+  ],
   key: [["type", "string"], ["key", "string"], ["unicode", "string"]],
 } satisfies Record<string, Fields>;
 
@@ -252,11 +259,7 @@ const RETURNS: Partial<Record<ApiName, Ret>> = {
     ["changed", "number"], ["only_first", "number"], ["only_second", "number"],
     ["same", "number"], ["line_by_line", "bool"], ["lines", "list"],
   ]),
-  connect: obj([
-    ["id", "number"], ["success", "bool"], ["user", "string"], ["banner", "string"],
-    ["hostname", "string"], ["os", "string"], ["port", "number"], ["target", "string"],
-    ["trace_time", "number"], ["ssh_denied", "bool"],
-  ]),
+  connect: obj(F.connection),
   crack: obj([
     ...F.crack, ["attempts", "number"], ["difficulty", "string"],
     ["pvp_crack", "bool"], ["password_changed", "bool"],
@@ -373,7 +376,7 @@ const RETURNS: Partial<Record<ApiName, Ret>> = {
     ["author", "string"], ["made_at", "number"], ["touched_at", "number"],
   ]),
   stored: obj([["ip", "string"]], "list[object]"),
-  su: t("bool"),
+  su: obj(F.connection),
   submit_form: obj([...F.page, ["sqli_success", "bool"], ["sqli_data", "string"]]),
   term_size: t("object"),
   to_char: t("string"),
@@ -495,10 +498,11 @@ export const METHODS: FuncDoc[] = [
   method("list", "contains", [["value"]], [val], "bool", "True if `value` is in the list."),
   method("list", "size", [[]], [], "number", "Number of items, same as `len(l)`."),
 
-  // object (not on the v2 Language page; carried over from v1)
+  // object (not on the v2 Language page; confirmed by the game's GET /api/methods/object)
   method("object", "keys", [[]], [], "list[string]", "The object's keys."),
   method("object", "values", [[]], [], "list", "The object's values."),
   method("object", "has", [["key"]], [{ name: "key", type: "string" }], "bool", "True if `key` is a key of the object."),
+  method("object", "remove", [["key"]], [{ name: "key", type: "string" }], "none", "Remove the key `key` from the object."),
 ];
 
 // ---- Keywords, constants, colors ----------------------------------------------
@@ -522,7 +526,7 @@ export const KEYWORDS: KeywordDoc[] = [
   { name: "return", description: "Return from the current function, optionally with a value." },
   { name: "pass", description: "Do nothing. A placeholder where a statement is required." },
   { name: "try", description: "Run a block and catch runtime errors instead of halting: `try:` ... `catch e:`. Works across nested calls." },
-  { name: "catch", description: "Handle an error from the `try` block: `catch e:`. `e.message` and `e.line` describe it." },
+  { name: "catch", description: "Handle an error from the `try` block: `catch e:`. `e.message`, `e.line`, `e.column` and `e.suggestion` describe it." },
   {
     name: "render",
     description:
@@ -549,10 +553,50 @@ export const COLOR_DOC =
   "Named panel color for `term_color()`, `term_bg()` and `term_fill()`. " +
   "Those also accept a `\"#hex\"` string.";
 
+/**
+ * Event names for `daemon_listen()` / `emit_event()`: the timer plus the
+ * structural events the game lists in GET /api/events of its local API, with
+ * the payload each one carries. Servers define their own on top (`list_jobs()`
+ * shows them), so this list is a starting point, not a whitelist.
+ */
+export interface EventDoc {
+  name: string;
+  description: string;
+  /** Payload field -> type, as `get_event_payload()` and the daemon callback see it. */
+  payload: Record<string, string>;
+}
+
+const ev = (name: string, payload: Record<string, string>, description: string): EventDoc => ({ name, description, payload });
+
+export const EVENTS: EventDoc[] = [
+  ev("interval", {}, "Wall-clock timer that keeps running while the game is closed. Give the period in seconds as the middle argument: `daemon_listen(\"interval\", 60, callback)`."),
+  ev("auth_attempt", { user: "string" }, "Someone logged in to an account on the server: a crack, saved credentials, a key, `su()` or a manual SSH login."),
+  ev("ids_status_change", { level: "string", previous: "string" }, "The server's IDS watch level changed (`quiet`, `flagged`, `active`)."),
+  ev("trace_started", { seconds: "number" }, "A new trace clock started (not a paused or saved one resuming)."),
+  ev("trace_caught", {}, "A trace clock ran out and the player was caught."),
+  ev("port_connect", { port: "number" }, "A connection to a port went through, whether or not the login then worked."),
+  ev("port_opened", { port: "number" }, "A filtered port became open because a firewall layer came down."),
+  ev("port_closed", { port: "number" }, "A `disable_service` job effect closed a port."),
+  ev("outbound_contact", { target_ip: "string" }, "The server contacted another server through a `run_remote_command` job effect."),
+  ev("firewall_bypassed", {}, "The server's last firewall layer came down."),
+  ev("file_created", { path: "string", user: "string" }, "A new file appeared on the server."),
+  ev("file_change", { path: "string", user: "string" }, "The player changed an existing file's content."),
+  ev("file_deleted", { path: "string", user: "string" }, "The player deleted a file."),
+  ev("connection_closed", {}, "A connection to the server closed: by a script, by hand, or because the route to it went away."),
+  ev("hash_grabbed", { user: "string" }, "A password hash was taken from the server with `grab_hash()`."),
+  ev("remote_run_started", { script_path: "string" }, "A `remote_run()` launch on the server succeeded."),
+  ev("process_completed", { script_path: "string" }, "A `remote_run()` script finished on the server. Errors and kills don't fire it."),
+  ev("daemon_registered", { event: "string", installed_by: "string" }, "A new daemon was planted on the server."),
+  ev("daemon_unregistered", { event: "string", installed_by: "string" }, "A daemon was removed, by `daemon_stop()` or an IDS sweep."),
+  ev("daemon_fired", { script_path: "string", event: "string" }, "A planted daemon's trigger fired and its run was queued."),
+];
+
 /** Fields of the error bound by `catch e:`. */
 export const ERROR_PROPS: PropDoc[] = [
   { name: "message", type: "string" },
   { name: "line", type: "number" },
+  { name: "column", type: "number" },
+  { name: "suggestion", type: "string" },
 ];
 
 // ---- Lookup indexes -------------------------------------------------------------

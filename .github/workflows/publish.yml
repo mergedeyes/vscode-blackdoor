@@ -1,10 +1,18 @@
-# Publish the extension to the VS Code Marketplace with Trusted Publishing (OIDC).
-# No secrets or Azure needed: the Marketplace trusts this workflow through a policy
-# on the "mergedeyes" publisher (repository mergedeyes/vscode-blackdoor, workflow
+# Publish the extension to the VS Code Marketplace with Trusted Publishing (OIDC),
+# and to Open VSX when the OVSX_PAT secret is set.
+# No Azure needed: the Marketplace trusts this workflow through a policy on the
+# "mergedeyes" publisher (repository mergedeyes/vscode-blackdoor, workflow
 # publish.yml, no environment). Renaming this file breaks that policy.
 #
 # Release: bump "version" in package.json, add a CHANGELOG entry, push to main,
-# then GitHub -> Actions -> Publish -> Run workflow.
+# then GitHub -> Actions -> Publish -> Run workflow. Tick "dry run" to build and
+# package everything without publishing (the VSIX files are kept as artifacts).
+#
+# One package per platform carries that platform's blackdoor-lsp binary; the
+# Marketplace and Open VSX hand each user the matching one. A universal package
+# without a binary is built too (artifact "vsix-universal") for manual installs
+# elsewhere, where the extension falls back to its built-in providers. It is not
+# published: mixing universal and platform packages is poorly supported.
 #
 # Fails loudly if the version already exists (no --skip-duplicate), so a forgotten
 # version bump can't produce a green run that published nothing.
@@ -13,25 +21,108 @@ name: Publish
 
 on:
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build and package only, publish nothing
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
+  server:
+    name: server (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { target: x86_64-unknown-linux-musl, os: ubuntu-latest }
+          - { target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm }
+          - { target: x86_64-pc-windows-msvc, os: windows-latest }
+          - { target: aarch64-pc-windows-msvc, os: windows-latest }
+          - { target: x86_64-apple-darwin, os: macos-latest }
+          - { target: aarch64-apple-darwin, os: macos-latest }
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }} && rustup default stable
+      - run: cargo test --locked
+        working-directory: server
+        if: matrix.target != 'aarch64-pc-windows-msvc' && matrix.target != 'x86_64-apple-darwin' # cross builds can't run
+      - run: cargo build --locked --release --target ${{ matrix.target }}
+        working-directory: server
+      - uses: actions/upload-artifact@v7
+        with:
+          name: server-${{ matrix.target }}
+          path: |
+            server/target/${{ matrix.target }}/release/blackdoor-lsp
+            server/target/${{ matrix.target }}/release/blackdoor-lsp.exe
+          if-no-files-found: error
+
+  package:
+    needs: server
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22 # vsce 4 needs Node.js 22+
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          path: binaries
+      # vsce runs "vscode:prepublish" (npm run check: compile, grammar and catalog
+      # sync, tests; then the bundle) for every package, so a broken build never
+      # reaches the Marketplace.
+      - name: Package
+        run: |
+          set -euo pipefail
+          mkdir -p vsix
+          pack() { # <vscode target> <rust target> <binary name>
+            node scripts/stage-server.mjs "binaries/server-$2/$3"
+            npx --yes @vscode/vsce@4.1.1 package --no-dependencies --target "$1" --out "vsix/blackdoor-$1.vsix"
+          }
+          pack linux-x64    x86_64-unknown-linux-musl  blackdoor-lsp
+          pack alpine-x64   x86_64-unknown-linux-musl  blackdoor-lsp
+          pack linux-arm64  aarch64-unknown-linux-musl blackdoor-lsp
+          pack alpine-arm64 aarch64-unknown-linux-musl blackdoor-lsp
+          pack win32-x64    x86_64-pc-windows-msvc     blackdoor-lsp.exe
+          pack win32-arm64  aarch64-pc-windows-msvc    blackdoor-lsp.exe
+          pack darwin-x64   x86_64-apple-darwin        blackdoor-lsp
+          pack darwin-arm64 aarch64-apple-darwin       blackdoor-lsp
+          rm -rf server/bin
+          npx --yes @vscode/vsce@4.1.1 package --no-dependencies --out blackdoor-universal.vsix
+          ls -l vsix *.vsix
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vsix
+          path: vsix/*.vsix
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vsix-universal
+          path: blackdoor-universal.vsix
+          if-no-files-found: error
+
   publish:
+    needs: package
+    if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write # lets the job request the OIDC token the Marketplace exchanges
+    env:
+      OVSX_PAT: ${{ secrets.OVSX_PAT }}
     steps:
-      - uses: actions/checkout@v7
-
       - uses: actions/setup-node@v7
         with:
-          node-version: 22 # vsce 4 needs Node.js 22+
-
-      - run: npm ci
-
-      # vsce runs "vscode:prepublish" (npm run check: compile, grammar sync, tests)
-      # before uploading, so a broken build never reaches the Marketplace.
-      - run: npx --yes @vscode/vsce@4.1.1 publish --oidc
+          node-version: 22
+      - uses: actions/download-artifact@v8
+        with:
+          name: vsix
+          path: vsix
+      - run: npx --yes @vscode/vsce@4.1.1 publish --oidc --packagePath vsix/*.vsix
+      - name: Publish to Open VSX
+        if: env.OVSX_PAT != ''
+        run: npx --yes ovsx@1.5.0 publish --packagePath vsix/*.vsix

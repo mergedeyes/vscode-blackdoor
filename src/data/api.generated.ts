@@ -15,6 +15,8 @@ export interface ApiParam {
   type?: string;
   /** True when at least one documented call shape leaves this parameter out. */
   optional?: boolean;
+  /** The literal strings the docs list for it, e.g. ["base64", "hex"]. */
+  choices?: string[];
 }
 
 export type ApiName =
@@ -208,7 +210,7 @@ export const API_FACTS: readonly ApiFact[] = [
   {"name":"db_connect","category":"FTP & Database","overloads":[["target","port","user","pass"]],"params":[{"name":"target","type":"string"},{"name":"port","type":"number"},{"name":"user","type":"string"},{"name":"pass","type":"string"}],"cost":{"kind":"ticks","ticks":4},"requires":{"item":"DB Source","price":600},"docs":"https://blackdoor.tools/docs/2/api/db-connect/"},
   {"name":"db_query","category":"FTP & Database","overloads":[["conn","sql"]],"params":[{"name":"conn"},{"name":"sql"}],"cost":{"kind":"ticks","ticks":3},"requires":{"item":"DB Source","price":600},"docs":"https://blackdoor.tools/docs/2/api/db-query/"},
   {"name":"db_tables","category":"FTP & Database","overloads":[["conn"]],"params":[{"name":"conn"}],"cost":{"kind":"ticks","ticks":1},"requires":{"item":"DB Source","price":600},"docs":"https://blackdoor.tools/docs/2/api/db-tables/"},
-  {"name":"decode","category":"Encoding","overloads":[["kind","text"]],"params":[{"name":"kind","type":"string"},{"name":"text","type":"string"}],"cost":{"kind":"ticks","ticks":0},"requires":{"item":"Codec Kit","price":150},"docs":"https://blackdoor.tools/docs/2/api/decode/"},
+  {"name":"decode","category":"Encoding","overloads":[["kind","text"]],"params":[{"name":"kind","type":"string","choices":["base64","hex","rot13","url"]},{"name":"text","type":"string"}],"cost":{"kind":"ticks","ticks":0},"requires":{"item":"Codec Kit","price":150},"docs":"https://blackdoor.tools/docs/2/api/decode/"},
   {"name":"decrypt","category":"Encryption","overloads":[["conn","path"],["conn","path","method"]],"params":[{"name":"conn","type":"connection"},{"name":"path","type":"string"},{"name":"method","type":"string","optional":true}],"cost":{"kind":"ticks","ticks":3},"requires":{"item":"CryptoKit","price":500},"docs":"https://blackdoor.tools/docs/2/api/decrypt/"},
   {"name":"delete_file","category":"Filesystem","overloads":[["conn","path"]],"params":[{"name":"conn"},{"name":"path"}],"cost":{"kind":"ticks","ticks":2},"docs":"https://blackdoor.tools/docs/2/api/delete-file/"},
   {"name":"deposit","category":"Passive Income Daemons","overloads":[["kind"]],"params":[{"name":"kind"}],"cost":{"kind":"ticks","ticks":3},"requires":{"item":"Miner Kit","price":350},"docs":"https://blackdoor.tools/docs/2/api/deposit/"},
@@ -217,7 +219,7 @@ export const API_FACTS: readonly ApiFact[] = [
   {"name":"disconnect","category":"Network","overloads":[["conn"]],"params":[{"name":"conn","type":"connection"}],"cost":{"kind":"ticks","ticks":1},"docs":"https://blackdoor.tools/docs/2/api/disconnect/"},
   {"name":"download","category":"Filesystem","overloads":[["conn","path"]],"params":[{"name":"conn","type":"connection"},{"name":"path","type":"string"}],"cost":{"kind":"ticks","ticks":0},"docs":"https://blackdoor.tools/docs/2/api/download/"},
   {"name":"emit_event","category":"Events","overloads":[["conn","name"],["conn","name","payload"]],"params":[{"name":"conn","type":"connection"},{"name":"name","type":"string"},{"name":"payload","type":"object","optional":true}],"cost":{"kind":"ticks","ticks":2},"docs":"https://blackdoor.tools/docs/2/api/emit-event/"},
-  {"name":"encode","category":"Encoding","overloads":[["kind","text"]],"params":[{"name":"kind","type":"string"},{"name":"text","type":"string"}],"cost":{"kind":"ticks","ticks":0},"requires":{"item":"Codec Kit","price":150},"docs":"https://blackdoor.tools/docs/2/api/encode/"},
+  {"name":"encode","category":"Encoding","overloads":[["kind","text"]],"params":[{"name":"kind","type":"string","choices":["base64","hex","rot13","url"]},{"name":"text","type":"string"}],"cost":{"kind":"ticks","ticks":0},"requires":{"item":"Codec Kit","price":150},"docs":"https://blackdoor.tools/docs/2/api/encode/"},
   {"name":"exit","category":"Language Builtins","overloads":[[]],"params":[],"cost":{"kind":"builtin"},"docs":"https://blackdoor.tools/docs/2/api/exit/"},
   {"name":"exploit_vuln","category":"Security","overloads":[["conn"]],"params":[{"name":"conn","type":"connection"}],"cost":{"kind":"ticks","ticks":4},"docs":"https://blackdoor.tools/docs/2/api/exploit-vuln/"},
   {"name":"extract_credentials","category":"Pattern Extraction","overloads":[["text"]],"params":[{"name":"text"}],"cost":{"kind":"ticks","ticks":0},"requires":{"item":"PatternKit","price":400},"docs":"https://blackdoor.tools/docs/2/api/extract-credentials/"},
@@ -255,7 +257,7 @@ export const API_FACTS: readonly ApiFact[] = [
   {"name":"get_unix_time","category":"System","overloads":[[]],"params":[],"cost":{"kind":"ticks","ticks":0},"docs":"https://blackdoor.tools/docs/2/api/get-unix-time/"},
   {"name":"get_users","category":"Auth","overloads":[["conn"]],"params":[{"name":"conn"}],"cost":{"kind":"ticks","ticks":2},"docs":"https://blackdoor.tools/docs/2/api/get-users/"},
   {"name":"grab_hash","category":"SDK Primitives","overloads":[["conn","user"]],"params":[{"name":"conn"},{"name":"user"}],"cost":{"kind":"ticks","ticks":3},"requires":{"item":"Crack Source","price":650},"docs":"https://blackdoor.tools/docs/2/api/grab-hash/"},
-  {"name":"hash","category":"Encoding","overloads":[["kind","text"]],"params":[{"name":"kind","type":"string"},{"name":"text","type":"string"}],"cost":{"kind":"ticks","ticks":0},"requires":{"item":"Codec Kit","price":150},"docs":"https://blackdoor.tools/docs/2/api/hash/"},
+  {"name":"hash","category":"Encoding","overloads":[["kind","text"]],"params":[{"name":"kind","type":"string","choices":["md5","sha1","sha256"]},{"name":"text","type":"string"}],"cost":{"kind":"ticks","ticks":0},"requires":{"item":"Codec Kit","price":150},"docs":"https://blackdoor.tools/docs/2/api/hash/"},
   {"name":"hash_distance","category":"SDK Primitives","overloads":[["h1","h2"]],"params":[{"name":"h1"},{"name":"h2"}],"cost":{"kind":"ticks","ticks":0},"requires":{"item":"Crack Source","price":650},"docs":"https://blackdoor.tools/docs/2/api/hash-distance/"},
   {"name":"hash_string","category":"SDK Primitives","overloads":[["str","salt"],["str","salt","security"]],"params":[{"name":"str"},{"name":"salt"},{"name":"security","optional":true}],"cost":{"kind":"ticks","ticks":0},"requires":{"item":"Crack Source","price":650},"docs":"https://blackdoor.tools/docs/2/api/hash-string/"},
   {"name":"ids_status","category":"System","overloads":[["conn"]],"params":[{"name":"conn"}],"cost":{"kind":"ticks","ticks":0},"docs":"https://blackdoor.tools/docs/2/api/ids-status/"},
@@ -273,7 +275,7 @@ export const API_FACTS: readonly ApiFact[] = [
   {"name":"my_files","category":"Local Filesystem","overloads":[[],["path"]],"params":[{"name":"path","optional":true}],"cost":{"kind":"ticks","ticks":0},"docs":"https://blackdoor.tools/docs/2/api/my-files/"},
   {"name":"netcat","category":"Challenge Ports","overloads":[["target","port"]],"params":[{"name":"target"},{"name":"port"}],"cost":{"kind":"ticks","ticks":4},"docs":"https://blackdoor.tools/docs/2/api/netcat/"},
   {"name":"netcat_send","category":"Challenge Ports","overloads":[["conn","response"]],"params":[{"name":"conn"},{"name":"response"}],"cost":{"kind":"ticks","ticks":2},"docs":"https://blackdoor.tools/docs/2/api/netcat-send/"},
-  {"name":"open_panel","category":"Script Panels","overloads":[[],["mode"]],"params":[{"name":"mode","type":"string","optional":true}],"cost":{"kind":"ticks","ticks":0},"docs":"https://blackdoor.tools/docs/2/api/open-panel/"},
+  {"name":"open_panel","category":"Script Panels","overloads":[[],["mode"]],"params":[{"name":"mode","type":"string","optional":true,"choices":["grid","log"]}],"cost":{"kind":"ticks","ticks":0},"docs":"https://blackdoor.tools/docs/2/api/open-panel/"},
   {"name":"pair_recv","category":"Network","overloads":[[]],"params":[],"cost":{"kind":"ticks","ticks":0},"docs":"https://blackdoor.tools/docs/2/api/pair-recv/"},
   {"name":"pair_send","category":"Network","overloads":[["text"]],"params":[{"name":"text"}],"cost":{"kind":"ticks","ticks":0},"docs":"https://blackdoor.tools/docs/2/api/pair-send/"},
   {"name":"parse_target","category":"Language Builtins","overloads":[["target"]],"params":[{"name":"target","type":"string"}],"cost":{"kind":"builtin"},"docs":"https://blackdoor.tools/docs/2/api/parse-target/"},
@@ -333,7 +335,7 @@ export const API_FACTS: readonly ApiFact[] = [
   {"name":"traces","category":"Network","overloads":[[]],"params":[],"cost":{"kind":"ticks","ticks":0},"docs":"https://blackdoor.tools/docs/2/api/traces/"},
   {"name":"ui_form","category":"Script Windows","overloads":[["title","fields"]],"params":[{"name":"title","type":"string"},{"name":"fields","type":"list"}],"cost":{"kind":"ticks","ticks":0},"docs":"https://blackdoor.tools/docs/2/api/ui-form/"},
   {"name":"ui_list","category":"Script Windows","overloads":[["title","items"],["title","items","multi"]],"params":[{"name":"title","type":"string"},{"name":"items","type":"list"},{"name":"multi","type":"bool","optional":true}],"cost":{"kind":"ticks","ticks":0},"docs":"https://blackdoor.tools/docs/2/api/ui-list/"},
-  {"name":"ui_progress","category":"Script Windows","overloads":[["title","value"],["title","value","status"]],"params":[{"name":"title","type":"string"},{"name":"value","type":"number"},{"name":"status","type":"string","optional":true}],"cost":{"kind":"free"},"docs":"https://blackdoor.tools/docs/2/api/ui-progress/"},
+  {"name":"ui_progress","category":"Script Windows","overloads":[["title","value"],["title","value","status"],["none"]],"params":[{"name":"title","type":"string"},{"name":"value","type":"number","optional":true},{"name":"status","type":"string","optional":true}],"cost":{"kind":"free"},"docs":"https://blackdoor.tools/docs/2/api/ui-progress/"},
   {"name":"unstore","category":"Network","overloads":[["target"]],"params":[{"name":"target"}],"cost":{"kind":"ticks","ticks":0},"docs":"https://blackdoor.tools/docs/2/api/unstore/"},
   {"name":"upload","category":"Filesystem","overloads":[["conn","local_path","remote_path"]],"params":[{"name":"conn","type":"connection"},{"name":"local_path"},{"name":"remote_path"}],"cost":{"kind":"ticks","ticks":0},"docs":"https://blackdoor.tools/docs/2/api/upload/"},
   {"name":"wget","category":"Filesystem","overloads":[["url"],["url","username","password"]],"params":[{"name":"url"},{"name":"username","optional":true},{"name":"password","optional":true}],"cost":{"kind":"ticks","ticks":0},"docs":"https://blackdoor.tools/docs/2/api/wget/"},

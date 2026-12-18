@@ -1,5 +1,56 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- A language server, `blackdoor-lsp` (Rust), bundled for Windows, macOS and Linux
+  (x64 and arm64). It parses the whole script and deduces types, which brings:
+  - diagnostics: syntax errors, unknown names and functions with suggestions, block
+    scope (`if`/`for`/`while`/`try` variables used after the block), use before
+    declaration, redeclaration, argument counts and types, invalid choices such as
+    `encode(x, "base65")`, unknown `Color.*` names, type mistakes, and the v2 runtime
+    rules: costed calls in `render:` (also through your own functions), `render:`
+    without `open_panel()`, `prompt()` inside an expression, `get_param` fallbacks that
+    never apply, `# @param` lines the game ignores, and `daemon_listen()` callbacks
+  - hover and completion narrowed to the receiver's type (`res.` after
+    `var res = crack(conn)` lists only `crack()`'s fields)
+  - go to definition, find references and highlighting, across `import`ed scripts;
+    imports resolve like in the game, including `blackdoor.conf`'s `path=`
+  - the estimated tick cost per iteration above every `for` and `while` loop
+  - a formatter (*Format Document*)
+  - completion inside strings: `# @param` names in `get_param()`, event names for
+    `daemon_listen()`/`emit_event()`, `kind` choices, and script names in `import`
+- **Blackdoor: Send Script to Game** writes the script into the running game's `/mnt`
+  through the game's local API (editor title button, editor and explorer context menus),
+  and `blackdoor.game.sendOnSave` does it on every save
+- All 19 structural events the game knows (`file_change`, `trace_started`,
+  `daemon_fired`, ...) with their payloads: in completion, on hover over an event name,
+  and as the type of a daemon callback's parameter (`func on_auth(p):` with
+  `daemon_listen("auth_attempt", on_auth)` knows `p.user`)
+- `e.column` and `e.suggestion` on the error bound by `catch e:`, and `object.remove(key)`
+- `npm run live:check` compares the catalog with the running game's own registry
+- Snippets: `func`, `if`/`elif`/`else`, `for`, `while`, `try`/`catch`, `# @param` with
+  `get_param`, a panel loop, connect-and-crack and a daemon listener
+- An icon
+- Settings `blackdoor.server.enabled`, `blackdoor.server.path`, `blackdoor.tickCostLens`,
+  `blackdoor.importPaths`, `blackdoor.game.sendOnSave` and `blackdoor.game.apiFile`; commands *Blackdoor: Restart Language Server*,
+  *Add Default Colors to Settings* and *Show Output*
+- A one-time notice when a `textMateRules` list in your settings replaces the default
+  colors, and when another extension opened a `.bd` file in its own language mode
+- Published to Open VSX as well
+
+### Fixed
+- `su()` returns a connection object (it was listed as returning `bool`), and
+  `connect()` no longer lists the fields `port` and `ssh_denied`, which the game
+  doesn't have. Both checked against the game's API
+- The `auth_attempt` event fires on a successful login, not on every attempt
+
+### Changed
+- Without a server binary for the platform, or with `blackdoor.server.enabled` off,
+  the previous built-in providers are used (no diagnostics, lenses or formatting)
+- Requires VS Code 1.91 or newer
+- The extension is bundled with esbuild
+
 ## 2.0.0
 
 Reworked for the Blackdoor v2 [language](https://blackdoor.tools/docs/2/language/)

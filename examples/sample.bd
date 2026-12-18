@@ -1,12 +1,19 @@
 # @param target "Server to connect to" default="10.0.0.5"
 # @param verbose "Show extra output" optional
 #
-# Grammar smoke test for BDScript v2. Open in VS Code and check the colors,
-# or run "Developer: Inspect Editor Tokens and Scopes" on a token.
+# Smoke test for BDScript v2. Open in VS Code and check the colors (or run
+# "Developer: Inspect Editor Tokens and Scopes" on a token), hover around and
+# look at the Problems panel. Two diagnostics are on purpose: `var save`
+# shadows the API function save(), and the last string is never closed.
 import "utils" as u
 
 var target = get_param("target")
 var info = parse_target(target)
+var count = 0
+var x = 0
+var flags = 6
+var mask = 3
+var bits = 5
 
 func try_login(conn, user="root"):
     var res = crack(conn, user)

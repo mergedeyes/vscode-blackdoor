@@ -1,33 +1,51 @@
 {
   "name": "blackdoor",
   "displayName": "Blackdoor (.bd)",
-  "description": "Blackdoor .bd scripts (language & API v2): syntax highlighting, hover docs, completions, signature help and outline",
+  "description": "Blackdoor .bd scripts (language & API v2): diagnostics, type-aware completion, hover docs, go to definition, tick costs, formatting and highlighting",
   "version": "2.0.0",
   "publisher": "mergedeyes",
   "license": "GPL-3.0-only",
-  "engines": { "vscode": "^1.75.0" },
-  "categories": ["Programming Languages"],
-  "keywords": ["blackdoor", "bd", "bdscript", "syntax", "game", "hover", "completion"],
+  "icon": "images/icon.png",
+  "engines": { "vscode": "^1.91.0" },
+  "categories": ["Programming Languages", "Linters", "Formatters", "Snippets"],
+  "keywords": ["blackdoor", "bd", "bdscript", "syntax", "game", "hover", "completion", "lsp"],
   "repository": {
     "type": "git",
     "url": "https://github.com/mergedeyes/vscode-blackdoor"
   },
   "bugs": { "url": "https://github.com/mergedeyes/vscode-blackdoor/issues" },
-  "main": "./out/extension.js",
-  "activationEvents": [],
+  "main": "./dist/extension.js",
+  "activationEvents": ["onLanguage:bdscript"],
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": true },
+    "virtualWorkspaces": {
+      "supported": "limited",
+      "description": "The language server needs local files; in a virtual workspace only highlighting, hover, completion and outline are available."
+    }
+  },
   "scripts": {
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
+    "bundle": "esbuild src/extension.ts --bundle --platform=node --format=cjs --target=node20 --external:vscode --outfile=dist/extension.js --sourcemap",
     "docs:fetch": "node scripts/fetch-docs.mjs",
     "docs:gen": "node scripts/gen-api.mjs",
     "grammar": "npm run compile && node scripts/gen-grammar.mjs",
-    "check": "npm run compile && node scripts/gen-grammar.mjs --check && node scripts/test-lexical.mjs",
-    "vscode:prepublish": "npm run check"
+    "catalog": "npm run compile && node scripts/gen-catalog.mjs",
+    "live:check": "npm run compile && node scripts/check-live.mjs",
+    "server": "cargo build --release --manifest-path server/Cargo.toml && node scripts/stage-server.mjs",
+    "test:grammar": "vscode-tmgrammar-test \"test/grammar/**/*.test.bd\"",
+    "check": "npm run compile && node scripts/gen-grammar.mjs --check && node scripts/gen-catalog.mjs --check && node scripts/test-lexical.mjs && npm run test:grammar",
+    "vscode:prepublish": "npm run check && npm run bundle -- --minify"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^12.0.0"
   },
   "devDependencies": {
     "@types/node": "^20",
-    "@types/vscode": "^1.75.0",
-    "typescript": "^5.9.2"
+    "@types/vscode": "~1.91.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.2",
+    "vscode-tmgrammar-test": "^0.1.3"
   },
   "contributes": {
     "languages": [{
@@ -41,6 +59,63 @@
       "scopeName": "source.blackdoor",
       "path": "./syntaxes/blackdoor.tmLanguage.json"
     }],
+    "snippets": [{ "language": "blackdoor", "path": "./snippets/blackdoor.json" }],
+    "commands": [
+      { "command": "blackdoor.sendToGame", "title": "Send Script to Game", "category": "Blackdoor", "icon": "$(cloud-upload)" },
+      { "command": "blackdoor.restartServer", "title": "Restart Language Server", "category": "Blackdoor" },
+      { "command": "blackdoor.addDefaultColors", "title": "Add Default Colors to Settings", "category": "Blackdoor" },
+      { "command": "blackdoor.showOutput", "title": "Show Output", "category": "Blackdoor" }
+    ],
+    "menus": {
+      "commandPalette": [{ "command": "blackdoor.sendToGame", "when": "editorLangId == blackdoor" }],
+      "editor/title": [{ "command": "blackdoor.sendToGame", "when": "editorLangId == blackdoor", "group": "navigation" }],
+      "editor/context": [{ "command": "blackdoor.sendToGame", "when": "editorLangId == blackdoor", "group": "blackdoor" }],
+      "explorer/context": [{ "command": "blackdoor.sendToGame", "when": "resourceExtname == .bd", "group": "blackdoor" }]
+    },
+    "configuration": {
+      "title": "Blackdoor",
+      "properties": {
+        "blackdoor.server.enabled": {
+          "type": "boolean",
+          "default": true,
+          "order": 0,
+          "markdownDescription": "Run the Blackdoor language server for diagnostics, type-aware hover and completion, go to definition, references, tick-cost lenses and formatting. When off, or when there is no server for this platform, only the built-in hover, completion, signature help and outline are active."
+        },
+        "blackdoor.server.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "order": 1,
+          "markdownDescription": "Path to a `blackdoor-lsp` executable to use instead of the bundled one, for example one built with `cargo install --path server`. Leave empty to use the bundled server."
+        },
+        "blackdoor.tickCostLens": {
+          "type": "boolean",
+          "default": true,
+          "order": 2,
+          "markdownDescription": "Show the estimated tick cost of one iteration above every `for` and `while` loop."
+        },
+        "blackdoor.importPaths": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "order": 3,
+          "markdownDescription": "Extra folders searched for the scripts named in `import` statements, besides the workspace folders. Relative paths start at the first workspace folder and `~/` is your home folder. Add the game's mount folder (`…/Blackdoor/external/slot_N/mnt`) to resolve imports of the scripts that live there."
+        },
+        "blackdoor.game.sendOnSave": {
+          "type": "boolean",
+          "default": false,
+          "order": 4,
+          "markdownDescription": "Send a `.bd` script to the running game every time you save it, like **Blackdoor: Send Script to Game**. It lands in the game's `/mnt` under its path in the workspace folder."
+        },
+        "blackdoor.game.apiFile": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "order": 5,
+          "markdownDescription": "Path to the game's `external/api.json`, for when the extension doesn't find it on its own (it looks in the usual Godot data folders, including Steam's Proton prefix)."
+        }
+      }
+    },
     "configurationDefaults": {
       "editor.tokenColorCustomizations": {
         "textMateRules": [

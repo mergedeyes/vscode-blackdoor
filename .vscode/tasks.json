@@ -10,6 +10,13 @@
     },
     {
       "type": "npm",
+      "script": "bundle",
+      "group": "build",
+      "problemMatcher": [],
+      "label": "npm: bundle"
+    },
+    {
+      "type": "npm",
       "script": "watch",
       "group": "build",
       "problemMatcher": ["$tsc-watch"],
