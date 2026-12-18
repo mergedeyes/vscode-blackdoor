@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.1
+
+### Changed
+- Icon changed to official .bd image. Thank you to Static Signal for the provided image and approval.
+
 ## 2.1.0
 
 ### Added
