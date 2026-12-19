@@ -1,12 +1,22 @@
-# Publish the extension to the VS Code Marketplace with Trusted Publishing (OIDC),
-# and to Open VSX when the OVSX_PAT secret is set.
-# No Azure needed: the Marketplace trusts this workflow through a policy on the
-# "mergedeyes" publisher (repository mergedeyes/vscode-blackdoor, workflow
-# publish.yml, no environment). Renaming this file breaks that policy.
+# Publish the extension to the VS Code Marketplace and to Open VSX.
+#
+# Marketplace: Trusted Publishing (OIDC), no Azure needed. The Marketplace trusts
+# this workflow through a policy on the "mergedeyes" publisher (repository
+# mergedeyes/vscode-blackdoor, workflow publish.yml, no environment).
+#
+# Open VSX: Trusted Publishing (OIDC) as well, no token stored anywhere. It needs
+# a trusted publisher registered for mergedeyes.blackdoor on open-vsx.org
+# (repository mergedeyes/vscode-blackdoor, workflow publish.yml, no environment),
+# by an owner of the "mergedeyes" namespace.
+#
+# Renaming this file breaks both trust policies.
 #
 # Release: bump "version" in package.json, add a CHANGELOG entry, push to main,
 # then GitHub -> Actions -> Publish -> Run workflow. Tick "dry run" to build and
 # package everything without publishing (the VSIX files are kept as artifacts).
+# "registry" publishes to one registry only, e.g. to bring Open VSX up to a
+# version the Marketplace already has. Each registry is its own job: when one
+# fails, "Re-run failed jobs" retries only that one.
 #
 # One package per platform carries that platform's blackdoor-lsp binary; the
 # Marketplace and Open VSX hand each user the matching one. A universal package
@@ -22,6 +32,14 @@ name: Publish
 on:
   workflow_dispatch:
     inputs:
+      registry:
+        description: Where to publish
+        type: choice
+        options:
+          - both
+          - marketplace
+          - open-vsx
+        default: both
       dry_run:
         description: Build and package only, publish nothing
         type: boolean
@@ -124,15 +142,13 @@ jobs:
           path: blackdoor-universal.vsix
           if-no-files-found: error
 
-  publish:
+  marketplace:
     needs: package
-    if: ${{ !inputs.dry_run }}
+    if: ${{ !inputs.dry_run && inputs.registry != 'open-vsx' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write # lets the job request the OIDC token the Marketplace exchanges
-    env:
-      OVSX_PAT: ${{ secrets.OVSX_PAT }}
     steps:
       - uses: actions/setup-node@v7
         with:
@@ -142,6 +158,22 @@ jobs:
           name: vsix
           path: vsix
       - run: npx --yes @vscode/vsce@4.1.1 publish --oidc --packagePath vsix/*.vsix
-      - name: Publish to Open VSX
-        if: env.OVSX_PAT != ''
-        run: npx --yes ovsx@1.5.0 publish --packagePath vsix/*.vsix
+
+  open-vsx:
+    needs: package
+    if: ${{ !inputs.dry_run && inputs.registry != 'marketplace' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # lets the job request the OIDC token Open VSX exchanges
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22 # ovsx 1.5 needs Node.js 22+
+      - uses: actions/download-artifact@v8
+        with:
+          name: vsix
+          path: vsix
+      # Fails with a hint to the trusted publishers page if no matching trusted
+      # publisher is registered.
+      - run: npx --yes ovsx@1.5.0 publish --trusted-publishing --packagePath vsix/*.vsix
