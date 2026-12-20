@@ -218,6 +218,7 @@ pub enum Op {
     Colon,
     Dot,
     Semicolon,
+    Question,
 }
 
 impl Op {
@@ -256,6 +257,7 @@ impl Op {
             Op::Colon => ":",
             Op::Dot => ".",
             Op::Semicolon => ";",
+            Op::Question => "?",
         }
     }
 }
@@ -522,6 +524,7 @@ pub fn lex(src: &str) -> Lexed {
                 (':', _) => (Some(Op::Colon), 1),
                 ('.', _) => (Some(Op::Dot), 1),
                 (';', _) => (Some(Op::Semicolon), 1),
+                ('?', _) => (Some(Op::Question), 1),
                 _ => (None, 1),
             };
             let span = Span::new(start, Pos::new(lineno, col + len as u32));
@@ -561,7 +564,6 @@ pub fn lex(src: &str) -> Lexed {
                 }
                 None => {
                     let msg = match c {
-                        '?' => "BDScript v2 has no `?` operator".to_string(),
                         '!' => "Use `not` for logical negation (`!` only appears in `!=`)".to_string(),
                         _ => format!("Unexpected character `{c}`"),
                     };
@@ -668,9 +670,10 @@ mod tests {
 
     #[test]
     fn unterminated_string_and_bad_chars() {
-        let l = lex("var s = \"abc\nvar t = a ? b");
-        assert_eq!(l.diags.len(), 2);
-        assert!(l.diags[1].message.contains("`?`"));
+        let l = lex("var s = \"abc\nvar t = a $ b\nvar u = !a\nvar v = a ? b : c");
+        assert_eq!(l.diags.len(), 3, "{:?}", l.diags);
+        assert!(l.diags[1].message.contains("Unexpected character `$`"));
+        assert!(l.diags[2].message.contains("Use `not`"));
     }
 
     #[test]

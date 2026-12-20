@@ -150,6 +150,20 @@ fn argument_counts() {
 }
 
 #[test]
+fn log_takes_an_optional_color() {
+    assert!(codes("log(\"hi\")\nlog(\"hi\", Color.green)\nlog(\"hi\", \"#ff8800\")\n").is_empty());
+    assert_eq!(codes("log(\"hi\", Color.green, 1)\n"), vec!["arg-count"]);
+}
+
+#[test]
+fn ternary_resolves_names_and_unions_branch_types() {
+    assert!(codes("var inside = true\nlog(\"x\" + (inside ? \" (in)\" : \"\"), Color.cyan)\n").is_empty());
+    assert_eq!(ty_at("var c = true\nvar a = c ? 1 : \"x\"\n", 1, 4), "number or string");
+    assert_eq!(ty_at("var c = true\nvar b = c ? 1 : 2\n", 1, 4), "number");
+    assert_eq!(codes("var c = true\nvar d = c ? missing : 1\n"), vec!["unknown-name"]);
+}
+
+#[test]
 fn argument_types_and_choices() {
     let d = diags("connect(22, \"x\")\nencode(\"b32\", \"hi\")\nencode(\"hex\", \"hi\")\n");
     assert_eq!(d.len(), 3, "{d:#?}");

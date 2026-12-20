@@ -2817,23 +2817,32 @@
    "overloads": [
     [
      "msg"
+    ],
+    [
+     "msg",
+     "color"
     ]
    ],
    "params": [
     {
      "name": "msg",
      "type": "any"
+    },
+    {
+     "name": "color",
+     "type": "Color",
+     "optional": true
     }
    ],
-   "summary": "Print a line to the terminal, or to the process log when running in the background.",
+   "summary": "Print a line to the terminal, or to the process log when running in the background. Pass a `Color.*` to print it in that color.",
    "returns": "none",
    "returnProps": [],
    "cost": {
     "kind": "builtin"
    },
-   "detail": "log(msg) -> none",
+   "detail": "log(msg) -> none\nlog(msg, color) -> none",
    "costLine": "language builtin, no ticks",
-   "markdown": "```blackdoor\nlog(msg) -> none\n```\n\nPrint a line to the terminal, or to the process log when running in the background.\n\n- `msg` any\n\nlanguage builtin, no ticks\n\n[Open in Blackdoor docs](https://blackdoor.tools/docs/2/language/)"
+   "markdown": "```blackdoor\nlog(msg) -> none\nlog(msg, color) -> none\n```\n\nPrint a line to the terminal, or to the process log when running in the background. Pass a `Color.*` to print it in that color.\n\n- `msg` any\n- `color` Color, optional\n\nlanguage builtin, no ticks\n\n[Open in Blackdoor docs](https://blackdoor.tools/docs/2/language/)"
   },
   {
    "name": "mine",

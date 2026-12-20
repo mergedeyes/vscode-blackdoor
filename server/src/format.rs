@@ -124,10 +124,17 @@ fn rebuild_line(line: &str, toks: &[&Token], a: &Analysis, lineno: u32) -> Strin
     let mut s = String::new();
     let mut prev: Option<&Token> = None;
     let mut depth = 0i32; // bracket depth within this line
+    // Bracket depths of the `?`s still waiting for their `:`. The `:` that
+    // answers one is spaced like an operator, unlike a block or object `:`.
+    let mut questions: Vec<i32> = Vec::new();
     let in_func_header = toks.first().is_some_and(|t| t.is_kw(Kw::Func));
     for (i, t) in toks.iter().enumerate() {
+        let ternary_colon = t.is_op(Op::Colon) && questions.last() == Some(&depth);
+        if ternary_colon {
+            questions.pop();
+        }
         if let Some(p) = prev {
-            if space_between(p, t, toks.get(i.wrapping_sub(2)).copied(), in_func_header && depth > 0) {
+            if ternary_colon || space_between(p, t, toks.get(i.wrapping_sub(2)).copied(), in_func_header && depth > 0) {
                 s.push(' ');
             }
         }
@@ -135,6 +142,7 @@ fn rebuild_line(line: &str, toks: &[&Token], a: &Analysis, lineno: u32) -> Strin
         match t.tok {
             Tok::Op(Op::LParen | Op::LBracket | Op::LBrace) => depth += 1,
             Tok::Op(Op::RParen | Op::RBracket | Op::RBrace) => depth -= 1,
+            Tok::Op(Op::Question) => questions.push(depth),
             _ => {}
         }
         prev = Some(t);
@@ -187,6 +195,7 @@ fn is_binary_op(op: Op) -> bool {
             | Op::StarEq
             | Op::SlashEq
             | Op::PercentEq
+            | Op::Question
     )
 }
 
@@ -248,6 +257,13 @@ mod tests {
     fn spacing_and_indentation() {
         let src = "var x=1+2*-3\nif x>2 :\n  log( str(x) ,\"a\" )# hi\n  l[0]=foo (1)\nfunc f(a, b = 1):\n\treturn not a and-b\nx+=  1\nvar o = {\"a\" :1, name:[1,2]}\n";
         let want = "var x = 1 + 2 * -3\nif x > 2:\n    log(str(x), \"a\") # hi\n    l[0] = foo(1)\nfunc f(a, b=1):\n    return not a and -b\nx += 1\nvar o = {\"a\": 1, name: [1, 2]}\n";
+        assert_eq!(fmt(src), want);
+    }
+
+    #[test]
+    fn ternary_colon_is_spaced_like_an_operator() {
+        let src = "var a=x?1:-2\nvar o = {k:x?{j:1}:2}\nif x?y:z:\n  log(\"a\"+(x?\"b\":\"c\"))\n";
+        let want = "var a = x ? 1 : -2\nvar o = {k: x ? {j: 1} : 2}\nif x ? y : z:\n    log(\"a\" + (x ? \"b\" : \"c\"))\n";
         assert_eq!(fmt(src), want);
     }
 

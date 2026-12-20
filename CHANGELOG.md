@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- `log(msg, color)` is no longer flagged as passing too many arguments. The color
+  form, such as `log("done", Color.green)`, is documented in the game's API quick reference.
+- The ternary `x ? y : z` is no longer reported as a syntax error. It is parsed with the
+  loosest binding, as in the game, so `a or b ? 1 : 2` tests `a or b`. Both branches are
+  checked, the result's type joins both branch types, the formatter spaces it as
+  `x ? a : b`, and `?` is highlighted as an operator.
+
 ## 2.1.1
 
 ### Changed

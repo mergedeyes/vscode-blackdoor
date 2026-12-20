@@ -703,6 +703,11 @@ impl<'m> Builder<'m> {
                 self.expr(l, false);
                 self.expr(r, false);
             }
+            ExprKind::Ternary { cond, then, otherwise } => {
+                self.expr(cond, false);
+                self.expr(then, false);
+                self.expr(otherwise, false);
+            }
             ExprKind::Call { callee, args, .. } => {
                 match &callee.kind {
                     ExprKind::Name(n) => self.name_use(callee, n, true, false),
@@ -945,6 +950,11 @@ impl TyCx<'_> {
             ExprKind::Binary(op, l, r) => {
                 let (lt, rt) = (self.ty(l), self.ty(r));
                 binary_type(*op, &lt, &rt)
+            }
+            ExprKind::Ternary { cond, then, otherwise } => {
+                self.ty(cond);
+                let (a, b) = (self.ty(then), self.ty(otherwise));
+                Ty::union(a, b)
             }
             ExprKind::Call { callee, args, .. } => {
                 for a in args {

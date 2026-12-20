@@ -495,7 +495,7 @@ impl<'a> Parser<'a> {
     // ---- expressions ----------------------------------------------------
 
     fn expression(&mut self) -> PResult<Expr> {
-        let e = self.or_expr()?;
+        let e = self.ternary()?;
         if self.at_kw(Kw::In) {
             let span = self.peek().span;
             self.diags.push(Diag::error(
@@ -521,6 +521,20 @@ impl<'a> Parser<'a> {
             left = self.expr(ExprKind::Binary(op, Box::new(left), Box::new(right)), span);
         }
         Ok(left)
+    }
+
+    /// `cond ? then : otherwise`. Binds looser than `or`, as in the game's own
+    /// parser, and nests to the right: `a ? b : c ? d : e`.
+    fn ternary(&mut self) -> PResult<Expr> {
+        let cond = self.or_expr()?;
+        if self.eat_op(Op::Question).is_none() {
+            return Ok(cond);
+        }
+        let then = self.ternary()?;
+        self.expect_op(Op::Colon, "`:` (a `?` needs both branches: `x ? a : b`)")?;
+        let otherwise = self.ternary()?;
+        let span = cond.span.to(otherwise.span);
+        Ok(self.expr(ExprKind::Ternary { cond: Box::new(cond), then: Box::new(then), otherwise: Box::new(otherwise) }, span))
     }
 
     fn or_expr(&mut self) -> PResult<Expr> {
@@ -754,6 +768,31 @@ mod tests {
         let ExprKind::Binary(BinOp::And, l, r) = &value.kind else { panic!("{value:?}") };
         assert!(matches!(l.kind, ExprKind::Binary(BinOp::Eq, _, _)));
         assert!(matches!(r.kind, ExprKind::Unary(UnOp::Not, _)));
+    }
+
+    #[test]
+    fn ternary_binds_loosest_and_nests_right() {
+        let p = parse_src("x = a or b ? 1 + 2 : c ? 3 : 4\n");
+        assert!(p.diags.is_empty(), "{:?}", p.diags);
+        let StmtKind::Assign { value, .. } = &p.module.body[0].kind else { panic!() };
+        let ExprKind::Ternary { cond, then, otherwise } = &value.kind else { panic!("{value:?}") };
+        assert!(matches!(cond.kind, ExprKind::Binary(BinOp::Or, _, _)));
+        assert!(matches!(then.kind, ExprKind::Binary(BinOp::Add, _, _)));
+        assert!(matches!(otherwise.kind, ExprKind::Ternary { .. }));
+    }
+
+    #[test]
+    fn ternary_inside_calls_objects_and_conditions() {
+        let p = parse_src("log(\"a\" + (x ? \" b\" : \"\"), Color.cyan)\nvar o = {k: x ? 1 : 2}\nif x ? y : z:\n    pass\n");
+        assert!(p.diags.is_empty(), "{:?}", p.diags);
+        assert_eq!(p.module.body.len(), 3);
+    }
+
+    #[test]
+    fn ternary_without_else_is_reported() {
+        let errs = errors("x = a ? 1\n");
+        assert_eq!(errs.len(), 1, "{errs:#?}");
+        assert!(errs[0].contains("Expected `:`"), "{errs:#?}");
     }
 
     #[test]

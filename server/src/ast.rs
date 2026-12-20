@@ -99,6 +99,12 @@ pub enum ExprKind {
     Object(Vec<ObjEntry>),
     Unary(UnOp, Box<Expr>),
     Binary(BinOp, Box<Expr>, Box<Expr>),
+    /// `cond ? then : otherwise`.
+    Ternary {
+        cond: Box<Expr>,
+        then: Box<Expr>,
+        otherwise: Box<Expr>,
+    },
     Call {
         callee: Box<Expr>,
         args: Vec<Expr>,
@@ -148,6 +154,11 @@ impl Expr {
             ExprKind::Binary(_, l, r) => {
                 l.walk(f);
                 r.walk(f);
+            }
+            ExprKind::Ternary { cond, then, otherwise } => {
+                cond.walk(f);
+                then.walk(f);
+                otherwise.walk(f);
             }
             ExprKind::Call { callee, args, .. } => {
                 callee.walk(f);
