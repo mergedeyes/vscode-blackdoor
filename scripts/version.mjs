@@ -3,7 +3,8 @@
 // into the language server, the Zed extension, the Emacs mode and the grammar,
 // so `blackdoor-lsp --version` names the release it ships in and the Zed
 // extension's version matches its registry entry. Only the version lines are
-// edited, so hand-formatted files keep their layout.
+// edited, so hand-formatted files keep their layout (and their line endings:
+// Windows checkouts have CRLF).
 //
 //   node scripts/version.mjs                  copy package.json's version everywhere
 //   node scripts/version.mjs 2.2.0            set a new version (or patch, minor, major),
@@ -21,18 +22,18 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 // Each pattern: (text before)(the version)(text after). It must match once.
-const cargoPackage = /(\[package\][^[]*?\nversion = ")([^"]+)(")/;
-const lockEntry = (name) => new RegExp(`(\\[\\[package\\]\\]\\nname = "${name}"\\nversion = ")([^"]+)(")`);
+const cargoPackage = /(\[package\][^[]*?\r?\nversion = ")([^"]+)(")/;
+const lockEntry = (name) => new RegExp(`(\\[\\[package\\]\\]\\r?\\nname = "${name}"\\r?\\nversion = ")([^"]+)(")`);
 const FILES = [
-  ["package-lock.json", /(^\{\n {2}"name": "blackdoor",\n {2}"version": ")([^"]+)(")/],
-  ["package-lock.json", /("packages": \{\n {4}"": \{\n {6}"name": "blackdoor",\n {6}"version": ")([^"]+)(")/],
+  ["package-lock.json", /(^\{\r?\n {2}"name": "blackdoor",\r?\n {2}"version": ")([^"]+)(")/],
+  ["package-lock.json", /("packages": \{\r?\n {4}"": \{\r?\n {6}"name": "blackdoor",\r?\n {6}"version": ")([^"]+)(")/],
   ["server/Cargo.toml", cargoPackage],
   ["server/Cargo.lock", lockEntry("blackdoor-lsp")],
   ["editors/zed/extension.toml", /(^version = ")([^"]+)(")/m],
   ["editors/zed/Cargo.toml", cargoPackage],
   ["editors/zed/Cargo.lock", lockEntry("zed-blackdoor")],
   ["editors/emacs/blackdoor-mode.el", /(^;; Version: )(\S+)()$/m],
-  ["tree-sitter-blackdoor/tree-sitter.json", /("metadata": \{\n {4}"version": ")([^"]+)(")/],
+  ["tree-sitter-blackdoor/tree-sitter.json", /("metadata": \{\r?\n {4}"version": ")([^"]+)(")/],
 ];
 
 const read = (file) => readFileSync(join(ROOT, file), "utf8");
