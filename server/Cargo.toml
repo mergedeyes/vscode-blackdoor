@@ -1,6 +1,6 @@
 [package]
 name = "blackdoor-lsp"
-version = "0.1.0"
+version = "2.1.2"
 edition = "2024"
 rust-version = "1.85"
 description = "Language server for Blackdoor's BDScript (.bd)"

@@ -4,7 +4,7 @@
 
 ;; Author: mergedeyes
 ;; URL: https://github.com/mergedeyes/vscode-blackdoor
-;; Version: 0.1.0
+;; Version: 2.1.2
 ;; Package-Requires: ((emacs "27.1"))
 ;; Keywords: languages
 ;; SPDX-License-Identifier: GPL-3.0-only

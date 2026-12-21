@@ -22,6 +22,8 @@
   including those in `blackdoor.importPaths`, so new, renamed and deleted scripts are found in
   every editor. Where an editor doesn't watch files for its servers, opening a script the
   server didn't know reads the folders again. The extension no longer runs its own watcher.
+- `blackdoor-lsp --version`, and the version the server reports to editors, is now the
+  extension's version. It said 0.1.0.
 
 ## 2.1.2
 

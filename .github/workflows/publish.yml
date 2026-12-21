@@ -11,9 +11,13 @@
 #
 # Renaming this file breaks both trust policies.
 #
-# Release: bump "version" in package.json, add a CHANGELOG entry, push to main,
-# then GitHub -> Actions -> Publish -> Run workflow. Tick "dry run" to build and
-# package everything without publishing (the VSIX files are kept as artifacts).
+# Release: write the changes under "## Unreleased" in CHANGELOG.md and merge them
+# to main. Then GitHub -> Actions -> Publish -> Run workflow, with the new version
+# (2.2.0, or patch / minor / major). The first job sets it everywhere, renames the
+# CHANGELOG section and pushes "chore(release): v<version>" to main; the other
+# jobs build and publish that commit. Leave the version empty to publish
+# package.json's as it is. Tick "dry run" to build and package everything without
+# publishing or pushing (the VSIX files are kept as artifacts).
 # "registry" publishes to one registry only, e.g. to bring Open VSX up to a
 # version the Marketplace already has. Each registry is its own job: when one
 # fails, "Re-run failed jobs" retries only that one.
@@ -39,6 +43,10 @@ name: Publish
 on:
   workflow_dispatch:
     inputs:
+      version:
+        description: New version (2.2.0, or patch / minor / major); empty keeps package.json's
+        type: string
+        default: ""
       registry:
         description: Where to publish
         type: choice
@@ -56,11 +64,59 @@ permissions:
   contents: read
 
 jobs:
+  # Sets the version everywhere (scripts/version.mjs: package.json, the server, the
+  # Zed extension, the Emacs mode, the grammar), renames CHANGELOG.md's
+  # "## Unreleased" section to it, and pushes that as "chore(release): v<version>"
+  # to the branch the run started on. Without a version it only brings files that
+  # lag behind up to package.json's. The other jobs build the commit it names. A dry
+  # run pushes nothing; the other jobs then make the same change in their checkout.
+  version:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # pushes the release commit
+    outputs:
+      version: ${{ steps.bump.outputs.version }}
+      sha: ${{ steps.bump.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # tree-sitter-rev.mjs reads the history
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Bump
+        id: bump
+        env:
+          VERSION: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF_TYPE" != branch ]; then echo "::error::Start the run on a branch."; exit 1; fi
+          node scripts/version.mjs "$VERSION"
+          version=$(node -p 'require("./package.json").version')
+          if ! grep -qxF "## $version" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no \"## $version\" section for the release notes."; exit 1
+          fi
+          # Zed and Helix fetch the grammar at the rev in their configs.
+          node scripts/tree-sitter-rev.mjs --check
+          if [ -n "$(git status --porcelain)" ]; then
+            git diff
+            if [ "$DRY_RUN" != true ]; then
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git commit -qam "chore(release): v$version"
+              git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
+            fi
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
   # One job per runner; a job may build several targets. Both Mac targets share
   # one macOS runner (the scarcest kind, so a release waits for only one).
   # Each job uploads binaries/<rust target>/blackdoor-lsp[.exe].
   server:
     name: server (${{ matrix.name }})
+    needs: version
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -76,6 +132,11 @@ jobs:
           - { name: macos, os: macos-latest, targets: aarch64-apple-darwin x86_64-apple-darwin }
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.sha }}
+      - run: node scripts/version.mjs "$VERSION" # changes nothing unless this is a dry run
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
       - run: rustup toolchain install stable --profile minimal && rustup default stable && rustup target add ${{ matrix.targets }}
       - run: cargo test --locked # on the runner's own platform
         working-directory: server
@@ -98,13 +159,18 @@ jobs:
           if-no-files-found: error
 
   package:
-    needs: server
+    needs: [version, server]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.sha }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22 # vsce 4 needs Node.js 22+
+      - run: node scripts/version.mjs "$VERSION" # changes nothing unless this is a dry run
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
       - run: npm ci
       - uses: actions/download-artifact@v8
         with:
@@ -186,19 +252,20 @@ jobs:
       - run: npx --yes ovsx@1.5.0 publish --trusted-publishing --packagePath vsix/*.vsix
 
   github-release:
-    needs: package
+    needs: [version, package]
     runs-on: ubuntu-latest
     permissions:
       contents: write # creates the tag and the release
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0 # tree-sitter-rev.mjs reads the history
+          ref: ${{ needs.version.outputs.sha }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      # Zed and Helix fetch the grammar at the rev in their configs.
-      - run: node scripts/tree-sitter-rev.mjs --check
+      - run: node scripts/version.mjs "$VERSION" # changes nothing unless this is a dry run
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
       - uses: actions/download-artifact@v8
         with:
           pattern: server-*
@@ -231,14 +298,15 @@ jobs:
         if: ${{ !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+          SHA: ${{ needs.version.outputs.sha }}
         run: |
           set -euo pipefail
-          version=$(node -p 'require("./package.json").version')
-          tag="v$version"
+          tag="v$VERSION"
           # This version's CHANGELOG section.
-          awk -v head="## $version" '$0 == head { on = 1; next } /^## / && on { exit } on' CHANGELOG.md > notes.md
+          awk -v head="## $VERSION" '$0 == head { on = 1; next } /^## / && on { exit } on' CHANGELOG.md > notes.md
           if gh release view "$tag" > /dev/null 2>&1; then
             gh release upload "$tag" release/* --clobber
           else
-            gh release create "$tag" release/* --title "$tag" --notes-file notes.md --target "$GITHUB_SHA"
+            gh release create "$tag" release/* --title "$tag" --notes-file notes.md --target "$SHA"
           fi
