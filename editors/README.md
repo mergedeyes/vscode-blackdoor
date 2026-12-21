@@ -249,6 +249,15 @@ The rest is written by hand: the Vim ftdetect, ftplugin and indent files, the Em
 
 The tree-sitter grammar is in [tree-sitter-blackdoor/](../tree-sitter-blackdoor). After changing `grammar.js` or `src/scanner.c`, run `tree-sitter generate --abi 14` and `tree-sitter test` there. The generated `src/` is committed, because Zed, Helix and Neovim build the parser from the repository, and CI checks that it matches. ABI 14 keeps it loadable by older editors.
 
-Zed and Helix fetch the grammar at the commit named by `rev` in [zed/extension.toml](zed/extension.toml) and [helix/languages.toml](helix/languages.toml). A commit can't name itself, so after a commit that changes `tree-sitter-blackdoor/`, run `npm run tree-sitter:rev` and commit the result. The publish workflow refuses to release while the revs are stale.
+Zed and Helix fetch the grammar at the commit named by `rev` in [zed/extension.toml](zed/extension.toml) and [helix/languages.toml](helix/languages.toml). They compile only `tree-sitter-blackdoor/src/`. A commit can't name itself, so after a commit that changes `src/`, run `npm run tree-sitter:rev` and commit the result. The publish workflow refuses to release while the revs are stale.
 
-To list the extension in Zed's registry, open a pull request on [zed-industries/extensions](https://github.com/zed-industries/extensions) that adds this repository as a submodule, with `path = "editors/zed"` in its `extensions.toml` entry. Zed requires a license file in the extension's folder, so copy `LICENSE` to `editors/zed/` first.
+To list the extension in Zed's registry, test it in Zed at the commit you mean to submit, then open a pull request on [zed-industries/extensions](https://github.com/zed-industries/extensions). It adds this repository as the submodule `extensions/blackdoor` and this entry to that repository's `extensions.toml` (plural; this repository has none):
+
+```toml
+[blackdoor]
+submodule = "extensions/blackdoor"
+path = "editors/zed"
+version = "0.1.0"
+```
+
+`version` must equal the one in [zed/extension.toml](zed/extension.toml) at that commit. Zed requires a license file in the extension's own folder, which is why `editors/zed/` has a copy of `LICENSE`.
