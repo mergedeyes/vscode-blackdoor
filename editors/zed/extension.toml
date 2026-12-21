@@ -13,5 +13,5 @@ languages = ["Blackdoor"]
 [grammars.blackdoor]
 repository = "https://github.com/mergedeyes/vscode-blackdoor"
 # The last commit that changed tree-sitter-blackdoor/ (`npm run tree-sitter:rev`).
-rev = "0000000000000000000000000000000000000000"
+rev = "2f419d3f4774afb5dca9ffdf0a5ac5b86c2c3162"
 path = "tree-sitter-blackdoor"

@@ -26,4 +26,4 @@ language-servers = ["blackdoor-lsp"]
 name = "blackdoor"
 # The last commit that changed tree-sitter-blackdoor/ (`npm run tree-sitter:rev`). To build from a
 # clone instead: source = { path = "/path/to/vscode-blackdoor/tree-sitter-blackdoor" }
-source = { git = "https://github.com/mergedeyes/vscode-blackdoor", rev = "0000000000000000000000000000000000000000", subpath = "tree-sitter-blackdoor" }
+source = { git = "https://github.com/mergedeyes/vscode-blackdoor", rev = "2f419d3f4774afb5dca9ffdf0a5ac5b86c2c3162", subpath = "tree-sitter-blackdoor" }
