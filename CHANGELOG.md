@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.2.0
 
 ### Added
 - Support for other editors, described in [editors/README.md](editors/README.md):

@@ -1,7 +1,7 @@
 id = "blackdoor"
 name = "Blackdoor"
 description = "Blackdoor BDScript (.bd): highlighting, and the blackdoor-lsp language server (diagnostics, completion, hover, go to definition, formatting)."
-version = "2.1.2"
+version = "2.2.0"
 schema_version = 1
 authors = ["mergedeyes"]
 repository = "https://github.com/mergedeyes/vscode-blackdoor"
