@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.1.2
 
 ### Fixed
 - `log(msg, color)` is no longer flagged as passing too many arguments. The color
