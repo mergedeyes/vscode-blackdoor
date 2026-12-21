@@ -145,6 +145,7 @@ The language server, `blackdoor-lsp`, is a plain [LSP](https://microsoft.github.
 - Press `F5` to launch an Extension Development Host (it bundles `src/` into `dist/` with esbuild first), open [examples/sample.bd](examples/sample.bd) and hover around
 - `npm run check` compiles, verifies that the grammar and `server/catalog.json` are in sync with the catalog, and runs the lexical/catalog and grammar tests (publishing runs it too)
 - `cargo test`, `cargo clippy` and `cargo fmt` in `server/` for the language server. CI runs both halves on every pull request
+- One version for everything: `npm run set-version` copies `package.json`'s version into the language server, the Zed extension, the Emacs mode and the grammar (`npm run set-version -- 2.2.0` sets a new one and turns the CHANGELOG's `## Unreleased` into `## 2.2.0`). `npm run check` fails when they differ. A release does this itself: run the Publish workflow with the new version (see the top of [publish.yml](.github/workflows/publish.yml)); it also creates the GitHub release with the server binaries
 - `npm run live:check` compares the catalog with the running game's own registry (function names, tick costs, argument counts, methods, events and their payloads, the connection and error shapes, keywords). Start Blackdoor first
 
 ### Updating to new game docs

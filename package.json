@@ -33,10 +33,11 @@
     "catalog": "npm run compile && node scripts/gen-catalog.mjs",
     "editors": "npm run compile && node scripts/gen-editors.mjs",
     "tree-sitter:rev": "node scripts/tree-sitter-rev.mjs",
+    "set-version": "node scripts/version.mjs",
     "live:check": "npm run compile && node scripts/check-live.mjs",
     "server": "cargo build --release --manifest-path server/Cargo.toml && node scripts/stage-server.mjs",
     "test:grammar": "vscode-tmgrammar-test \"test/grammar/**/*.test.bd\"",
-    "check": "npm run compile && node scripts/gen-grammar.mjs --check && node scripts/gen-catalog.mjs --check && node scripts/gen-editors.mjs --check && node scripts/test-lexical.mjs && npm run test:grammar",
+    "check": "npm run compile && node scripts/gen-grammar.mjs --check && node scripts/gen-catalog.mjs --check && node scripts/gen-editors.mjs --check && node scripts/version.mjs --check && node scripts/test-lexical.mjs && npm run test:grammar",
     "vscode:prepublish": "npm run check && npm run bundle -- --minify && node scripts/marketplace-readme.mjs"
   },
   "dependencies": {

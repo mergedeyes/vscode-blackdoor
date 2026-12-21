@@ -8,6 +8,9 @@ server/target/
 server/bin/
 # Zed extension build output
 editors/zed/target/
+# what Zed builds when the folder is installed as a dev extension
+editors/zed/extension.wasm
+editors/zed/grammars/
 # tree-sitter build output
 tree-sitter-blackdoor/*.so
 tree-sitter-blackdoor/*.dylib
