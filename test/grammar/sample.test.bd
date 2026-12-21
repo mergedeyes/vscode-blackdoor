@@ -83,6 +83,9 @@ x = 1 << 2 ^ ~flags & mask | bits % 3
 #                                 ^ keyword.operator.blackdoor
 count += 1
 #     ^^ keyword.operator.blackdoor
+var label = ok ? "yes" : "no"
+#              ^ keyword.operator.blackdoor
+#                      ^ punctuation.blackdoor
 
 try:
 # <--- keyword.control.blackdoor

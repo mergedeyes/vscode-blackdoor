@@ -415,8 +415,12 @@ function builtin(
 }
 
 const LANGUAGE_BUILTINS: FuncDoc[] = [
-  builtin("log", [["msg"]], [{ name: "msg", type: "any" }],
-    "Print a line to the terminal, or to the process log when running in the background.", "none"),
+  // The language page lists only log(msg); the in-game API quick reference
+  // also documents log("msg", Color.red).
+  builtin("log", [["msg"], ["msg", "color"]], [
+    { name: "msg", type: "any" },
+    { name: "color", type: "Color", optional: true },
+  ], "Print a line to the terminal, or to the process log when running in the background. Pass a `Color.*` to print it in that color.", "none"),
   builtin("range", [["end"], ["start", "end"], ["start", "end", "step"]], [
     { name: "start", type: "number", optional: true, default: "0" },
     { name: "end", type: "number" },
