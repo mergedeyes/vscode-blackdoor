@@ -9,6 +9,7 @@ mod features;
 mod format;
 mod imports;
 mod parser;
+mod semantic;
 mod server;
 mod syntax;
 mod text;

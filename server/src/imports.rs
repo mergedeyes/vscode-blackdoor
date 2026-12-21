@@ -52,6 +52,14 @@ impl Index {
         v
     }
 
+    /// True for a script under one of the roots that the index doesn't hold
+    /// (created after it was built).
+    pub fn missing(&self, path: &Path) -> bool {
+        path.extension().is_some_and(|e| e == "bd")
+            && self.roots.iter().any(|r| path.starts_with(r))
+            && !self.by_stem.values().any(|files| files.iter().any(|f| f == path))
+    }
+
     pub fn find(&self, name: &str) -> Option<PathBuf> {
         let name = name.trim();
         if name.is_empty() || name.starts_with("~/") {
@@ -166,6 +174,9 @@ mod tests {
         assert_eq!(idx.find("secret"), None);
         assert_eq!(idx.find("~/scripts/utils"), None);
         assert_eq!(idx.names(), vec!["utils"]);
+        assert!(!idx.missing(&dir.join("utils.bd")));
+        assert!(idx.missing(&dir.join("lib/new.bd")));
+        assert!(!idx.missing(&std::env::temp_dir().join("elsewhere.bd")));
         // blackdoor.conf puts /mnt/lib/deep first.
         std::fs::write(dir.join("blackdoor.conf"), "theme=hacker\npath=~/scripts,/mnt/lib/deep,/mnt\n").unwrap();
         let idx = Index::build(vec![dir.clone()]);

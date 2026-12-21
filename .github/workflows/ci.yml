@@ -1,6 +1,7 @@
 # Checks every push to main and every pull request: the Rust language server
-# (format, lints, tests) and the extension (compile, grammar/catalog sync,
-# lexical and grammar tests, packaging).
+# (format, lints, tests), the extension (compile, grammar/catalog/editor-file
+# sync, lexical and grammar tests, packaging), the tree-sitter grammar and the
+# Zed extension.
 
 name: CI
 
@@ -35,3 +36,31 @@ jobs:
       - run: npm ci
       # Packaging runs "vscode:prepublish": npm run check, then the bundle.
       - run: npx --yes @vscode/vsce@4.1.1 package --no-dependencies --readme-path out/README.marketplace.md
+
+  tree-sitter:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tree-sitter-blackdoor
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install --global tree-sitter-cli@0.26.7
+      # The generated parser is committed (Zed, Helix and Neovim build it from
+      # the repository): it must match grammar.js.
+      - run: tree-sitter generate --abi 14 && git diff --exit-code -- src
+      - run: tree-sitter test
+
+  zed:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: editors/zed
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
+      - run: cargo fmt --check
+      # Zed builds the extension for WebAssembly itself; this checks the code.
+      - run: cargo clippy --locked -- -D warnings

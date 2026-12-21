@@ -136,37 +136,7 @@ You can also switch a single file with **Change Language Mode** in the status ba
 
 ## Other editors
 
-`blackdoor-lsp` is a plain [LSP](https://microsoft.github.io/language-server-protocol/) server over stdio, so it works in any editor with an LSP client. Build it from a clone of this repository with a Rust toolchain:
-
-```sh
-cargo install --path server
-```
-
-Neovim (0.11+):
-
-```lua
-vim.filetype.add({ extension = { bd = "blackdoor" } })
-vim.lsp.config("blackdoor", { cmd = { "blackdoor-lsp" }, filetypes = { "blackdoor" }, root_markers = { "blackdoor.conf", ".git" } })
-vim.lsp.enable("blackdoor")
-```
-
-Helix (`languages.toml`):
-
-```toml
-[language-server.blackdoor-lsp]
-command = "blackdoor-lsp"
-
-[[language]]
-name = "blackdoor"
-scope = "source.blackdoor"
-file-types = ["bd"]
-roots = ["blackdoor.conf"]
-comment-token = "#"
-indent = { tab-width = 4, unit = "    " }
-language-servers = ["blackdoor-lsp"]
-```
-
-The server reads the settings `tickCostLens` and `importPaths` from its initialization options or from the `blackdoor` section of `workspace/didChangeConfiguration`.
+The language server, `blackdoor-lsp`, is a plain [LSP](https://microsoft.github.io/language-server-protocol/) server over stdio. Each [GitHub release](https://github.com/mergedeyes/vscode-blackdoor/releases/latest) has it for Linux, macOS and Windows, along with highlighting for other editors: a tree-sitter grammar, syntax files and a Zed extension. [editors/README.md](editors/README.md) explains the setup for Neovim, Vim, Emacs, Helix, Zed, Sublime Text, Kate, JetBrains IDEs, Notepad++, micro, nano and bat.
 
 ## Development
 
@@ -186,7 +156,8 @@ The API catalog is generated from the official docs, so a game update is mostly 
 3. `npm run compile`: the compiler names every new function that still needs a one-line summary in [src/data/api.ts](src/data/api.ts), and every removed one
 4. `npm run grammar` rewrites the grammar's function lists from the catalog
 5. `npm run catalog` exports the catalog to [server/catalog.json](server/catalog.json), which the language server embeds; rebuild the server afterwards
-6. With the updated game running, `npm run live:check` lists anything the docs and the game disagree on
+6. `npm run editors` rewrites the highlighting files for [other editors](editors/README.md)
+7. With the updated game running, `npm run live:check` lists anything the docs and the game disagree on
 
 Summaries and return shapes in `api.ts` are written by hand; the docs' own text is not bundled.
 

@@ -19,5 +19,8 @@ scripts/**
 package-lock.json
 images/icon.svg
 binaries/**
+# other editors
+editors/**
+tree-sitter-blackdoor/**
 server/**
 !server/bin/**

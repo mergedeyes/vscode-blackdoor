@@ -13,7 +13,6 @@ import { findServer } from "./server";
 
 let log: vscode.LogOutputChannel;
 let client: LanguageClient | undefined;
-let watcher: vscode.FileSystemWatcher | undefined;
 let fallback: vscode.Disposable | undefined;
 /** Language features start with the first .bd document, not at activation. */
 let started = false;
@@ -89,14 +88,18 @@ async function startFeatures(context: vscode.ExtensionContext): Promise<void> {
     run: { command: found.command },
     debug: { command: found.command, options: { env: { ...process.env, RUST_BACKTRACE: "1" } } },
   };
-  watcher = vscode.workspace.createFileSystemWatcher("**/{*.bd,blackdoor.conf}");
   const crashes: number[] = [];
   const clientOptions: LanguageClientOptions = {
     documentSelector: [{ language: "blackdoor" }],
-    synchronize: { configurationSection: "blackdoor", fileEvents: watcher },
+    // The server asks for the file events it needs (scripts in the workspace
+    // and under blackdoor.importPaths) itself.
+    synchronize: { configurationSection: "blackdoor" },
     initializationOptions: {
       tickCostLens: config.get<boolean>("tickCostLens", true),
       importPaths: config.get<string[]>("importPaths", []),
+      // The grammar's colors match the game's editor; semantic tokens would
+      // recolor names by the theme instead. They are for other editors.
+      semanticTokens: false,
     },
     outputChannel: log,
     markdown: { isTrusted: false, supportHtml: false },
@@ -130,8 +133,6 @@ async function startFeatures(context: vscode.ExtensionContext): Promise<void> {
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
     log.error(`The language server failed to start: ${reason}`);
-    watcher.dispose();
-    watcher = undefined;
     void c.dispose().catch(() => undefined);
     useFallback();
     const show = "Show Output";
@@ -160,6 +161,4 @@ async function stopFeatures(): Promise<void> {
     }
     await c.dispose().catch(() => undefined);
   }
-  watcher?.dispose();
-  watcher = undefined;
 }

@@ -26,6 +26,13 @@
 #
 # Fails loudly if the version already exists (no --skip-duplicate), so a forgotten
 # version bump can't produce a green run that published nothing.
+#
+# GitHub release: the same binaries, for other editors (editors/README.md), as
+# blackdoor-lsp-<rust target>.tar.gz (.zip on Windows) with the executable at the
+# top, plus blackdoor-editors.zip and SHA256SUMS, on the release "v<version>"
+# (created with this version's CHANGELOG section, or updated when it exists).
+# The Zed extension downloads the server from there by these names. A dry run
+# builds the archives only (artifact "release").
 
 name: Publish
 
@@ -177,3 +184,61 @@ jobs:
       # Fails with a hint to the trusted publishers page if no matching trusted
       # publisher is registered.
       - run: npx --yes ovsx@1.5.0 publish --trusted-publishing --packagePath vsix/*.vsix
+
+  github-release:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # creates the tag and the release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # tree-sitter-rev.mjs reads the history
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # Zed and Helix fetch the grammar at the rev in their configs.
+      - run: node scripts/tree-sitter-rev.mjs --check
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: server-*
+          path: ${{ runner.temp }}/binaries
+          merge-multiple: true # -> binaries/<rust target>/blackdoor-lsp[.exe]
+      - name: Archives
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          for dir in "$RUNNER_TEMP"/binaries/*/; do
+            t=$(basename "$dir")
+            if [ -f "$dir/blackdoor-lsp.exe" ]; then
+              (cd "$dir" && zip -q "$GITHUB_WORKSPACE/release/blackdoor-lsp-$t.zip" blackdoor-lsp.exe)
+            else
+              chmod +x "$dir/blackdoor-lsp" # artifacts drop the executable bit
+              tar -czf "release/blackdoor-lsp-$t.tar.gz" -C "$dir" blackdoor-lsp
+            fi
+          done
+          n=$(ls release | wc -l)
+          if [ "$n" != 6 ]; then echo "::error::expected 6 server archives, found $n"; exit 1; fi
+          zip -qr release/blackdoor-editors.zip editors tree-sitter-blackdoor -x 'editors/zed/target/*'
+          (cd release && sha256sum * > SHA256SUMS)
+          ls -l release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: release/
+          if-no-files-found: error
+      - name: Release
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(node -p 'require("./package.json").version')
+          tag="v$version"
+          # This version's CHANGELOG section.
+          awk -v head="## $version" '$0 == head { on = 1; next } /^## / && on { exit } on' CHANGELOG.md > notes.md
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" release/* --clobber
+          else
+            gh release create "$tag" release/* --title "$tag" --notes-file notes.md --target "$GITHUB_SHA"
+          fi

@@ -1,0 +1,171 @@
+========================================================================
+Precedence
+========================================================================
+
+x = 1 + 2 * 3 == 7 and not y or z
+
+------------------------------------------------------------------------
+
+(module
+  (assignment
+    (identifier)
+    (boolean_operator
+      (boolean_operator
+        (comparison_operator
+          (binary_operator
+            (number)
+            (binary_operator
+              (number)
+              (number)))
+          (number))
+        (not_operator
+          (identifier)))
+      (identifier))))
+
+========================================================================
+Bitwise and shifts
+========================================================================
+
+x = 1 << 2 ^ ~flags & mask | bits % 3
+
+------------------------------------------------------------------------
+
+(module
+  (assignment
+    (identifier)
+    (binary_operator
+      (binary_operator
+        (binary_operator
+          (number)
+          (number))
+        (binary_operator
+          (unary_operator
+            (identifier))
+          (identifier)))
+      (binary_operator
+        (identifier)
+        (number)))))
+
+========================================================================
+Ternary nests to the right and binds loosest
+========================================================================
+
+x = a or b ? 1 + 2 : c ? 3 : 4
+
+------------------------------------------------------------------------
+
+(module
+  (assignment
+    (identifier)
+    (ternary_expression
+      (boolean_operator
+        (identifier)
+        (identifier))
+      (binary_operator
+        (number)
+        (number))
+      (ternary_expression
+        (identifier)
+        (number)
+        (number)))))
+
+========================================================================
+Calls, attributes and subscripts
+========================================================================
+
+u.helper(res.items[0], Color.red)(1)
+
+------------------------------------------------------------------------
+
+(module
+  (expression_statement
+    (call
+      (call
+        (attribute
+          (identifier)
+          (identifier))
+        (argument_list
+          (subscript
+            (attribute
+              (identifier)
+              (identifier))
+            (number))
+          (attribute
+            (identifier)
+            (identifier))))
+      (argument_list
+        (number)))))
+
+========================================================================
+Literals
+========================================================================
+
+var o = {name: "x", 'k': [1.5, true, false], 2: none,}
+
+------------------------------------------------------------------------
+
+(module
+  (var_declaration
+    (identifier)
+    (object
+      (pair
+        (key)
+        (string
+          (string_content)))
+      (pair
+        (string
+          (string_content))
+        (list
+          (number)
+          (true)
+          (false)))
+      (pair
+        (number)
+        (none)))))
+
+========================================================================
+Strings with escapes and hashes
+========================================================================
+
+log("a # b\n", 'it\'s')
+
+------------------------------------------------------------------------
+
+(module
+  (expression_statement
+    (call
+      (identifier)
+      (argument_list
+        (string
+          (string_content)
+          (escape_sequence))
+        (string
+          (string_content)
+          (escape_sequence)
+          (string_content))))))
+
+========================================================================
+Brackets continue the line
+========================================================================
+
+var l = [1,
+    2,
+  3]
+log(a,
+    b)
+
+------------------------------------------------------------------------
+
+(module
+  (var_declaration
+    (identifier)
+    (list
+      (number)
+      (number)
+      (number)))
+  (expression_statement
+    (call
+      (identifier)
+      (argument_list
+        (identifier)
+        (identifier)))))

@@ -24,6 +24,7 @@ parser with type deduction for v1.
 | Snippets | yes | no |
 | Marketplace + Open VSX release, CI on PRs | yes | no |
 | Send scripts to the running game | yes | no |
+| Other editors (Neovim, Vim, Emacs, Helix, Zed, Sublime, Kate, Notepad++, ...) | yes | no |
 
 ### Architecture
 
@@ -99,12 +100,22 @@ and methods by name.
       `blackdoor.game.sendOnSave`
 - [x] Formatter (indentation, spacing around operators)
 
+## Other editors
+
+- [x] Attach the `blackdoor-lsp` binaries to GitHub releases, with checksums
+- [x] Semantic tokens from the server (functions, parameters, game API and `Color.*` by kind);
+      off in VS Code, where the grammar's colors match the game
+- [x] The server watches `.bd` files and `blackdoor.conf` itself, including `importPaths`
+- [x] A tree-sitter grammar (`tree-sitter-blackdoor/`) with highlight queries for Neovim, Helix
+      and Zed, and a Zed extension
+- [x] Highlighting generated from the catalog for Vim, Emacs (a major mode), Sublime Text and
+      syntect, Kate, Notepad++, micro and nano (`npm run editors`); setup in `editors/README.md`
+- [ ] Test the Helix, Zed, Notepad++ and JetBrains setups in the real editors
+- [ ] Submit the Zed extension to the Zed registry
+
 ## Ideas
 
 - Two-way sync with the game's `/mnt` through `POST /v1/updates` (pull in-game edits back)
 - Read the player's unlocked functions (`unlocked` in `/api/functions`) and warn about calls
   to locked ones
-- Attach the `blackdoor-lsp` binaries to GitHub releases for Neovim/Helix/Zed users
-- A Zed extension and a tree-sitter grammar
-- Semantic tokens from the server (color user functions and variables by kind)
 - Rename symbol, code actions (quick fixes for *did you mean*, adding a `# @param` line)

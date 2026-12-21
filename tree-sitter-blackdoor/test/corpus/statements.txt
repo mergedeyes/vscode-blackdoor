@@ -1,0 +1,120 @@
+========================================================================
+Variables, imports and assignments
+========================================================================
+
+import "utils" as u
+var a = 1
+var b
+a += 2
+b = a; a -= 1;
+obj.field = [1, 2,]
+l[0] = none
+
+------------------------------------------------------------------------
+
+(module
+  (import_statement
+    (string
+      (string_content))
+    (identifier))
+  (var_declaration
+    (identifier)
+    (number))
+  (var_declaration
+    (identifier))
+  (augmented_assignment
+    (identifier)
+    (number))
+  (assignment
+    (identifier)
+    (identifier))
+  (augmented_assignment
+    (identifier)
+    (number))
+  (assignment
+    (attribute
+      (identifier)
+      (identifier))
+    (list
+      (number)
+      (number)))
+  (assignment
+    (subscript
+      (identifier)
+      (number))
+    (none)))
+
+========================================================================
+Return, break, continue, pass
+========================================================================
+
+func f():
+    while true:
+        break
+        continue
+    pass
+    return
+
+------------------------------------------------------------------------
+
+(module
+  (function_definition
+    (identifier)
+    (parameters)
+    (block
+      (while_statement
+        (true)
+        (block
+          (break_statement)
+          (continue_statement)))
+      (pass_statement)
+      (return_statement))))
+
+========================================================================
+Comments
+========================================================================
+
+# top
+var a = 1 # trailing
+
+------------------------------------------------------------------------
+
+(module
+  (comment)
+  (var_declaration
+    (identifier)
+    (number))
+  (comment))
+
+========================================================================
+render as a block and as a name
+========================================================================
+
+render:
+    log("x")
+render = 1
+render(2)
+var render_count = 0
+
+------------------------------------------------------------------------
+
+(module
+  (render_statement
+    (block
+      (expression_statement
+        (call
+          (identifier)
+          (argument_list
+            (string
+              (string_content)))))))
+  (assignment
+    (identifier)
+    (number))
+  (expression_statement
+    (call
+      (identifier)
+      (argument_list
+        (number))))
+  (var_declaration
+    (identifier)
+    (number)))

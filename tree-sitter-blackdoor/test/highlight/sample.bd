@@ -1,0 +1,55 @@
+import "utils" as u
+# <- keyword
+#      ^ string
+#              ^ keyword
+#                 ^ variable
+
+func try_login(conn, user="root"):
+# <- keyword
+#    ^ function
+#              ^ variable.parameter
+#                    ^ variable.parameter
+#                        ^ operator
+#                         ^ string
+    var res = crack(conn, user)
+    # <- keyword
+    #   ^ variable
+    #         ^ function.builtin
+    #                ^ variable
+    while not res.success and res.progress < 1:
+    # <- keyword
+    #     ^ keyword
+    #             ^ property
+    #                     ^ keyword
+    #                                      ^ operator
+    #                                        ^ number
+        if f.type != "dir" and f.name.ends_with(".log"):
+        #    ^ property
+        #                             ^ function.method
+            log(type(x), Color.amber, true, none) # done
+            # <- function.builtin
+            #   ^ function.builtin
+            #            ^ type.builtin
+            #                  ^ constant.builtin
+            #                         ^ constant.builtin
+            #                               ^ constant.builtin
+            #                                     ^ comment
+    return res ? helper(1) : 2
+    # <- keyword
+    #          ^ operator
+    #            ^ function
+    #                      ^ operator
+
+render:
+# <- keyword
+    var o = {name: "x\n"}
+    #        ^ property
+    #                ^ string.special
+try:
+# <- keyword
+    pass
+    # <- keyword
+catch e:
+# <- keyword
+    break
+    # <- keyword

@@ -4,6 +4,7 @@ use crate::analysis::{Analysis, analyze};
 use crate::features::{self, CompletionEnv, pos, range};
 use crate::format;
 use crate::imports::{Index, Resolver};
+use crate::semantic;
 use crate::syntax::{Diag, Severity, Tag};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -24,17 +25,21 @@ struct Doc {
 struct Config {
     tick_lens: bool,
     import_paths: Vec<String>,
+    /// Offer semantic tokens. Read once, from the initialization options:
+    /// VS Code turns them off to keep its grammar's colors.
+    semantic_tokens: bool,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Config { tick_lens: true, import_paths: Vec::new() }
+        Config { tick_lens: true, import_paths: Vec::new(), semantic_tokens: true }
     }
 }
 
 impl Config {
-    /// Reads `{ tickCostLens, importPaths }` (initialization options or the
-    /// `blackdoor` settings section), keeping current values for missing keys.
+    /// Reads `{ tickCostLens, importPaths, semanticTokens }` (initialization
+    /// options or the `blackdoor` settings section), keeping current values for
+    /// missing keys.
     fn merged(&self, v: &Value) -> Config {
         let mut c = self.clone();
         if let Some(b) = v.get("tickCostLens").and_then(Value::as_bool) {
@@ -43,9 +48,27 @@ impl Config {
         if let Some(a) = v.get("importPaths").and_then(Value::as_array) {
             c.import_paths = a.iter().filter_map(|x| x.as_str().map(String::from)).collect();
         }
+        if let Some(b) = v.get("semanticTokens").and_then(Value::as_bool) {
+            c.semantic_tokens = b;
+        }
         c
     }
 }
+
+/// How the client can watch files for us.
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Watching {
+    /// It can't (or won't be asked to): the index is rebuilt when an
+    /// unindexed script is opened.
+    #[default]
+    No,
+    /// Globs relative to the workspace folders.
+    Workspace,
+    /// Also patterns under other folders (the import paths).
+    Anywhere,
+}
+
+const WATCH_ID: &str = "blackdoor-files";
 
 #[derive(Default)]
 struct State {
@@ -53,6 +76,7 @@ struct State {
     roots: Vec<PathBuf>,
     index: Index,
     config: Config,
+    watching: Watching,
 }
 
 impl State {
@@ -66,6 +90,26 @@ impl State {
             }
         }
         self.index = Index::build(roots);
+    }
+
+    /// What to ask the client to watch: scripts and blackdoor.conf in the
+    /// workspace, and scripts under the import paths when it can.
+    fn watchers(&self) -> Vec<FileSystemWatcher> {
+        let mut w: Vec<FileSystemWatcher> = ["**/*.bd", "**/blackdoor.conf", "**/.config/blackdoor.conf"]
+            .iter()
+            .map(|g| FileSystemWatcher { glob_pattern: GlobPattern::String(g.to_string()), kind: None })
+            .collect();
+        if self.watching == Watching::Anywhere {
+            for root in self.index.roots.iter().filter(|r| !self.roots.contains(r)) {
+                if let Some(uri) = Uri::from_file_path(root) {
+                    w.push(FileSystemWatcher {
+                        glob_pattern: GlobPattern::Relative(RelativePattern { base_uri: OneOf::Right(uri), pattern: "**/*.bd".into() }),
+                        kind: None,
+                    });
+                }
+            }
+        }
+        w
     }
 
     fn analyze(&self, text: &str, path: Option<&Path>) -> Analysis {
@@ -138,6 +182,31 @@ impl Backend {
         }
     }
 
+    /// Asks the client to report changes to scripts (again, after the import
+    /// paths changed), so new and deleted scripts reach the index.
+    async fn watch_files(&self, replace: bool) {
+        let watchers = {
+            let st = self.state.read().unwrap();
+            if st.watching == Watching::No {
+                return;
+            }
+            st.watchers()
+        };
+        if replace {
+            let gone = Unregistration { id: WATCH_ID.into(), method: "workspace/didChangeWatchedFiles".into() };
+            let _ = self.client.unregister_capability(vec![gone]).await;
+        }
+        let options = DidChangeWatchedFilesRegistrationOptions { watchers };
+        let registration = Registration {
+            id: WATCH_ID.into(),
+            method: "workspace/didChangeWatchedFiles".into(),
+            register_options: serde_json::to_value(options).ok(),
+        };
+        if let Err(e) = self.client.register_capability(vec![registration]).await {
+            self.client.log_message(MessageType::WARNING, format!("Couldn't ask the editor to watch .bd files: {e}")).await;
+        }
+    }
+
     fn with_doc<T>(&self, uri: &Uri, f: impl FnOnce(&Doc, &State) -> T) -> Option<T> {
         let st = self.state.read().unwrap();
         st.docs.get(uri).map(|d| f(d, &st))
@@ -189,8 +258,22 @@ impl LanguageServer for Backend {
             if let Some(opts) = &params.initialization_options {
                 st.config = st.config.merged(opts);
             }
+            let files = params.capabilities.workspace.as_ref().and_then(|w| w.did_change_watched_files);
+            st.watching = match files {
+                Some(f) if f.dynamic_registration == Some(true) && f.relative_pattern_support == Some(true) => Watching::Anywhere,
+                Some(f) if f.dynamic_registration == Some(true) => Watching::Workspace,
+                _ => Watching::No,
+            };
             st.rebuild_index();
         }
+        let semantic_tokens = self.state.read().unwrap().config.semantic_tokens.then(|| {
+            SemanticTokensServerCapabilities::SemanticTokensOptions(SemanticTokensOptions {
+                legend: semantic::legend(),
+                full: Some(SemanticTokensFullOptions::Bool(true)),
+                range: None,
+                ..Default::default()
+            })
+        });
         Ok(InitializeResult {
             server_info: Some(ServerInfo { name: "blackdoor-lsp".into(), version: Some(env!("CARGO_PKG_VERSION").into()) }),
             capabilities: ServerCapabilities {
@@ -212,6 +295,7 @@ impl LanguageServer for Backend {
                 document_symbol_provider: Some(OneOf::Left(true)),
                 code_lens_provider: Some(CodeLensOptions { resolve_provider: Some(false) }),
                 document_formatting_provider: Some(OneOf::Left(true)),
+                semantic_tokens_provider: semantic_tokens,
                 ..Default::default()
             },
             ..Default::default()
@@ -220,6 +304,7 @@ impl LanguageServer for Backend {
 
     async fn initialized(&self, _: InitializedParams) {
         self.client.log_message(MessageType::INFO, format!("blackdoor-lsp {} ready", env!("CARGO_PKG_VERSION"))).await;
+        self.watch_files(false).await;
     }
 
     async fn shutdown(&self) -> Result<()> {
@@ -227,6 +312,18 @@ impl LanguageServer for Backend {
     }
 
     async fn did_open(&self, p: DidOpenTextDocumentParams) {
+        {
+            // A script created since the index was built, in an editor that
+            // doesn't report file changes.
+            let mut st = self.state.write().unwrap();
+            if st.watching == Watching::No {
+                if let Some(path) = p.text_document.uri.to_file_path() {
+                    if st.index.missing(&path) {
+                        st.rebuild_index();
+                    }
+                }
+            }
+        }
         self.update(p.text_document.uri, p.text_document.text, p.text_document.version).await;
     }
 
@@ -255,6 +352,7 @@ impl LanguageServer for Backend {
             paths_changed
         };
         if changed_paths {
+            self.watch_files(true).await;
             self.refresh_all().await;
         }
         let _ = self.client.code_lens_refresh().await;
@@ -332,6 +430,12 @@ impl LanguageServer for Backend {
 
     async fn code_lens(&self, p: CodeLensParams) -> Result<Option<Vec<CodeLens>>> {
         Ok(self.with_doc(&p.text_document.uri, |d, st| if st.config.tick_lens { features::tick_lenses(&d.analysis) } else { Vec::new() }))
+    }
+
+    async fn semantic_tokens_full(&self, p: SemanticTokensParams) -> Result<Option<SemanticTokensResult>> {
+        Ok(self.with_doc(&p.text_document.uri, |d, _| {
+            SemanticTokensResult::Tokens(SemanticTokens { result_id: None, data: semantic::encode(&semantic::tokens(&d.analysis)) })
+        }))
     }
 
     async fn formatting(&self, p: DocumentFormattingParams) -> Result<Option<Vec<TextEdit>>> {
