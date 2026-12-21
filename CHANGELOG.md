@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Support for other editors, described in [editors/README.md](editors/README.md):
+  - Every GitHub release has the `blackdoor-lsp` language server for Linux, macOS and
+    Windows (x64 and arm64), with `SHA256SUMS`, and `blackdoor-editors.zip` with the files below.
+  - A tree-sitter grammar (`tree-sitter-blackdoor/`) with highlight queries for Neovim,
+    Helix and Zed.
+  - A Zed extension that downloads the language server from the latest release.
+  - Highlighting for Vim and Neovim (with indentation), Emacs (`blackdoor-mode`, with
+    indentation, imenu, and Eglot and lsp-mode setup), Sublime Text and tools built on
+    syntect such as bat, Kate, Notepad++ (with calltips), micro and nano. It is generated
+    from the same catalog as the VS Code grammar (`npm run editors`).
+- The language server sends semantic tokens: your functions, parameters, imports, the game's
+  functions and methods, fields and `Color.*` names, each colored by kind. The extension turns
+  them off in VS Code, where the grammar's colors match the game.
+
+### Changed
+- The language server asks the editor to watch `.bd` files and `blackdoor.conf` itself,
+  including those in `blackdoor.importPaths`, so new, renamed and deleted scripts are found in
+  every editor. Where an editor doesn't watch files for its servers, opening a script the
+  server didn't know reads the folders again. The extension no longer runs its own watcher.
+
 ## 2.1.2
 
 ### Fixed

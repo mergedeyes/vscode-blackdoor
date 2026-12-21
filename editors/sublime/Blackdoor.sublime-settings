@@ -1,0 +1,5 @@
+// Settings for Blackdoor scripts. A tab is 4 columns in the game.
+{
+  "tab_size": 4,
+  "translate_tabs_to_spaces": true
+}

@@ -1,0 +1,29 @@
+# Blackdoor BDScript (.bd) for Helix: copy this into ~/.config/helix/languages.toml
+# (or merge it), copy runtime/ into ~/.config/helix/, then run
+#   hx --grammar fetch && hx --grammar build
+# blackdoor-lsp must be on your PATH (see editors/README.md).
+
+[language-server.blackdoor-lsp]
+command = "blackdoor-lsp"
+
+[[language]]
+name = "blackdoor"
+scope = "source.blackdoor"
+file-types = ["bd"]
+roots = ["blackdoor.conf"]
+comment-token = "#"
+indent = { tab-width = 4, unit = "    " }
+language-servers = ["blackdoor-lsp"]
+
+[language.auto-pairs]
+'(' = ')'
+'[' = ']'
+'{' = '}'
+'"' = '"'
+"'" = "'"
+
+[[grammar]]
+name = "blackdoor"
+# The last commit that changed tree-sitter-blackdoor/ (`npm run tree-sitter:rev`). To build from a
+# clone instead: source = { path = "/path/to/vscode-blackdoor/tree-sitter-blackdoor" }
+source = { git = "https://github.com/mergedeyes/vscode-blackdoor", rev = "0000000000000000000000000000000000000000", subpath = "tree-sitter-blackdoor" }

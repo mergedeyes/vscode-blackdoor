@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+  <key>scope</key>
+  <string>source.blackdoor</string>
+  <key>settings</key>
+  <dict>
+    <!-- One level in after a block header, out for elif/else/catch and after return, break, continue, pass. -->
+    <key>increaseIndentPattern</key>
+    <string>^\s*(func|if|elif|else|while|for|try|catch|render)\b.*:\s*(#.*)?$</string>
+    <key>decreaseIndentPattern</key>
+    <string>^\s*(elif|else|catch)\b</string>
+    <key>unIndentedLinePattern</key>
+    <string>^\s*#</string>
+  </dict>
+</dict>
+</plist>

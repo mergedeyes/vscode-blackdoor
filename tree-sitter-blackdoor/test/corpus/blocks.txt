@@ -1,0 +1,212 @@
+========================================================================
+If, elif, else
+========================================================================
+
+if a:
+    x()
+elif b: y()
+else:
+    z()
+
+------------------------------------------------------------------------
+
+(module
+  (if_statement
+    (identifier)
+    (block
+      (expression_statement
+        (call
+          (identifier)
+          (argument_list))))
+    (elif_clause
+      (identifier)
+      (block
+        (expression_statement
+          (call
+            (identifier)
+            (argument_list)))))
+    (else_clause
+      (block
+        (expression_statement
+          (call
+            (identifier)
+            (argument_list)))))))
+
+========================================================================
+For, while, try and catch
+========================================================================
+
+for f in files:
+    try:
+        log(f)
+    catch e:
+        log(e.message)
+while x < 1: x += 1
+try:
+    a()
+catch:
+    pass
+
+------------------------------------------------------------------------
+
+(module
+  (for_statement
+    (identifier)
+    (identifier)
+    (block
+      (try_statement
+        (block
+          (expression_statement
+            (call
+              (identifier)
+              (argument_list
+                (identifier)))))
+        (catch_clause
+          (identifier)
+          (block
+            (expression_statement
+              (call
+                (identifier)
+                (argument_list
+                  (attribute
+                    (identifier)
+                    (identifier))))))))))
+  (while_statement
+    (comparison_operator
+      (identifier)
+      (number))
+    (block
+      (augmented_assignment
+        (identifier)
+        (number))))
+  (try_statement
+    (block
+      (expression_statement
+        (call
+          (identifier)
+          (argument_list))))
+    (catch_clause
+      (block
+        (pass_statement)))))
+
+========================================================================
+Function with defaults
+========================================================================
+
+func try_login(conn, user="root",):
+    return crack(conn, user)
+
+------------------------------------------------------------------------
+
+(module
+  (function_definition
+    (identifier)
+    (parameters
+      (identifier)
+      (default_parameter
+        (identifier)
+        (string
+          (string_content))))
+    (block
+      (return_statement
+        (call
+          (identifier)
+          (argument_list
+            (identifier)
+            (identifier)))))))
+
+========================================================================
+Nested blocks close together
+========================================================================
+
+if a:
+    if b:
+        if c:
+            pass
+d()
+
+------------------------------------------------------------------------
+
+(module
+  (if_statement
+    (identifier)
+    (block
+      (if_statement
+        (identifier)
+        (block
+          (if_statement
+            (identifier)
+            (block
+              (pass_statement)))))))
+  (expression_statement
+    (call
+      (identifier)
+      (argument_list))))
+
+========================================================================
+Comment lines keep their block
+========================================================================
+
+if a:
+    x()
+    # still inside
+# outside
+y()
+
+------------------------------------------------------------------------
+
+(module
+  (if_statement
+    (identifier)
+    (block
+      (expression_statement
+        (call
+          (identifier)
+          (argument_list)))
+      (comment)))
+  (comment)
+  (expression_statement
+    (call
+      (identifier)
+      (argument_list))))
+
+========================================================================
+Tabs and CRLF
+========================================================================
+
+if a:
+	x()
+y()
+
+------------------------------------------------------------------------
+
+(module
+  (if_statement
+    (identifier)
+    (block
+      (expression_statement
+        (call
+          (identifier)
+          (argument_list)))))
+  (expression_statement
+    (call
+      (identifier)
+      (argument_list))))
+
+========================================================================
+A file without a final newline
+========================================================================
+
+if a:
+    x()
+
+------------------------------------------------------------------------
+
+(module
+  (if_statement
+    (identifier)
+    (block
+      (expression_statement
+        (call
+          (identifier)
+          (argument_list))))))

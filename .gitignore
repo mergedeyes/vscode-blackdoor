@@ -6,3 +6,11 @@ docs-cache/
 dist/
 server/target/
 server/bin/
+# Zed extension build output
+editors/zed/target/
+# tree-sitter build output
+tree-sitter-blackdoor/*.so
+tree-sitter-blackdoor/*.dylib
+tree-sitter-blackdoor/*.dll
+tree-sitter-blackdoor/*.wasm
+tree-sitter-blackdoor/build/
